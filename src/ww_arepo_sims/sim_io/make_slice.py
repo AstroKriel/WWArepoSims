@@ -20,10 +20,10 @@ from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
 ## === CONSTANTS
 ##
 
-_GAMMA                         = 5.0 / 3.0
-_MU                            = 0.6
-_M_PROTON_G                    = 1.6726219e-24
-_K_BOLTZMANN_CGS               = 1.380649e-16
+_GAMMA = 5.0 / 3.0
+_MU = 0.6
+_M_PROTON_G = 1.6726219e-24
+_K_BOLTZMANN_CGS = 1.380649e-16
 _TEMPERATURE_CONVERSION_FACTOR = float((_GAMMA - 1.0) * _MU * _M_PROTON_G / _K_BOLTZMANN_CGS)
 
 ##
@@ -52,23 +52,29 @@ class GalaxySlicer:
         is_face_on: bool,
         extent_kpc: NDArray[numpy.float64],
     ) -> None:
-        self._slicer            = paicos_slicer
+        self._slicer = paicos_slicer
         self._bulk_velocity_kms = bulk_velocity_kms
-        self._snapshot_number   = snapshot_number
-        self._is_face_on        = is_face_on
-        self._extent_kpc        = extent_kpc
+        self._snapshot_number = snapshot_number
+        self._is_face_on = is_face_on
+        self._extent_kpc = extent_kpc
         self._cache: dict[str, NDArray] = {}
 
     @property
-    def snapshot_number(self) -> int:
+    def snapshot_number(
+        self,
+    ) -> int:
         return self._snapshot_number
 
     @property
-    def is_face_on(self) -> bool:
+    def is_face_on(
+        self,
+    ) -> bool:
         return self._is_face_on
 
     @property
-    def extent_kpc(self) -> NDArray[numpy.float64]:
+    def extent_kpc(
+        self,
+    ) -> NDArray[numpy.float64]:
         """Field-of-view bounds `(x_min, x_max, y_min, y_max)`, physical kpc."""
         return self._extent_kpc
 
@@ -76,37 +82,45 @@ class GalaxySlicer:
     ## --- primitives
     ##
 
-    def slice_density(self) -> NDArray[numpy.float32]:
+    def slice_density(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Volume-weighted density slice; shape (npix_y, npix_x), g cm^-3."""
         if "density" not in self._cache:
             self._cache["density"] = (
-                self._slicer.slice_variable("0_Density")
-                .to_physical.to("g cm^-3").value
-                .astype(numpy.float32)
+                self._slicer.slice_variable("0_Density").to_physical.to("g cm^-3").value.astype(
+                    numpy.float32
+                )
             )
         return self._cache["density"]
 
-    def slice_internal_energy(self) -> NDArray[numpy.float32]:
+    def slice_internal_energy(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Volume-weighted specific internal energy slice; shape (npix_y, npix_x), erg g^-1."""
         if "internal_energy" not in self._cache:
             self._cache["internal_energy"] = (
-                self._slicer.slice_variable("0_InternalEnergy")
-                .to_physical.to("erg g^-1").value
-                .astype(numpy.float32)
+                self._slicer.slice_variable("0_InternalEnergy").to_physical.to("erg g^-1").value.astype(
+                    numpy.float32
+                )
             )
         return self._cache["internal_energy"]
 
-    def slice_magnetic_field(self) -> NDArray[numpy.float32]:
+    def slice_magnetic_field(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Volume-weighted magnetic field slice; shape (npix_y, npix_x, 3), Gauss."""
         if "magnetic_field" not in self._cache:
             self._cache["magnetic_field"] = (
-                self._slicer.slice_variable("0_MagneticField")
-                .to_physical.to("gauss").value
-                .astype(numpy.float32)
+                self._slicer.slice_variable("0_MagneticField").to_physical.to("gauss").value.astype(
+                    numpy.float32
+                )
             )
         return self._cache["magnetic_field"]
 
-    def slice_velocity(self) -> NDArray[numpy.float32]:
+    def slice_velocity(
+        self,
+    ) -> NDArray[numpy.float32]:
         """
         Volume-weighted velocity slice in the galaxy frame; shape (npix_y, npix_x, 3), km s^-1.
 
@@ -114,13 +128,10 @@ class GalaxySlicer:
         the galaxy centre of mass.
         """
         if "velocity" not in self._cache:
-            velocity_raw = (
-                self._slicer.slice_variable("0_Velocities")
-                .to_physical.to("km s^-1").value
-            )
+            velocity_raw = (self._slicer.slice_variable("0_Velocities").to_physical.to("km s^-1").value)
             self._cache["velocity"] = (
-                (velocity_raw - self._bulk_velocity_kms[numpy.newaxis, numpy.newaxis, :])
-                .astype(numpy.float32)
+                (velocity_raw -
+                 self._bulk_velocity_kms[numpy.newaxis, numpy.newaxis, :]).astype(numpy.float32)
             )
         return self._cache["velocity"]
 
@@ -128,31 +139,42 @@ class GalaxySlicer:
     ## --- derived
     ##
 
-    def compute_temperature(self) -> NDArray[numpy.float32]:
+    def compute_temperature(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Temperature from sliced internal energy; shape (npix_y, npix_x), K."""
         return (_TEMPERATURE_CONVERSION_FACTOR * self.slice_internal_energy()).astype(numpy.float32)
 
-    def compute_thermal_pressure(self) -> NDArray[numpy.float32]:
+    def compute_thermal_pressure(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Thermal pressure `(gamma - 1) * rho * u`; shape (npix_y, npix_x), dyn cm^-2."""
-        return (
-            (_GAMMA - 1.0) * self.slice_density() * self.slice_internal_energy()
-        ).astype(numpy.float32)
+        return ((_GAMMA - 1.0) * self.slice_density() * self.slice_internal_energy()).astype(numpy.float32)
 
-    def compute_magnetic_field_magnitude(self) -> NDArray[numpy.float32]:
+    def compute_magnetic_field_magnitude(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Magnetic field magnitude `|b|`; shape (npix_y, npix_x), Gauss."""
         return numpy.linalg.norm(self.slice_magnetic_field(), axis=-1).astype(numpy.float32)
 
-    def compute_magnetic_energy_density(self) -> NDArray[numpy.float32]:
+    def compute_magnetic_energy_density(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Magnetic energy density `b^2 / (8 pi)`; shape (npix_y, npix_x), erg cm^-3."""
-        b_magnitude_sq = numpy.sum(self.slice_magnetic_field() ** 2, axis=-1)
+        b_magnitude_sq = numpy.sum(self.slice_magnetic_field()**2, axis=-1)
         return (b_magnitude_sq / (8.0 * numpy.pi)).astype(numpy.float32)
 
-    def compute_plasma_beta(self) -> NDArray[numpy.float32]:
+    def compute_plasma_beta(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Thermal-to-magnetic pressure ratio; shape (npix_y, npix_x), dimensionless."""
-        with numpy.errstate(divide="ignore", invalid="ignore"):
-            return (
-                self.compute_thermal_pressure() / self.compute_magnetic_energy_density()
-            ).astype(numpy.float32)
+        with numpy.errstate(
+                divide="ignore",
+                invalid="ignore",
+        ):
+            return (self.compute_thermal_pressure() /
+                    self.compute_magnetic_energy_density()).astype(numpy.float32)
+
 
 ##
 ## === FUNCTIONS
@@ -203,27 +225,30 @@ def make_galaxy_slicer(
         is_face_on=is_face_on,
     )
     manage_log.log_task(text="building slicer")
-    r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
-    half_height     = width_r200c * r200c_comoving
-    half_width      = aspect * half_height
-    widths          = numpy.array([float(half_width.value)  * 2.0,
-                                   float(half_height.value) * 2.0,
-                                   0.0]) * half_height.uq
+    r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+    half_height = width_r200c * r200c_comoving
+    half_width = aspect * half_height
+    widths = numpy.array(
+        [
+            float(half_width.value) * 2.0,
+            float(half_height.value) * 2.0,
+            0.0,
+        ]
+    ) * half_height.uq
     centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
-    paicos_slicer   = paicos.Slicer(paicos_snapshot, centre_comoving, widths, orientation, npix=npix)
-    extent_kpc      = paicos_slicer.centered_extent.to("kpc").to_physical.value.astype(numpy.float64)
+    paicos_slicer = paicos.Slicer(paicos_snapshot, centre_comoving, widths, orientation, npix=npix)
+    extent_kpc = paicos_slicer.centered_extent.to("kpc").to_physical.value.astype(numpy.float64)
     bulk_velocity_kms = (
-        paicos_snapshot.Cat.Sub["SubhaloVel"][0]
-        .to_physical.to("km s^-1").value
-        .astype(numpy.float32)
+        paicos_snapshot.Cat.Sub["SubhaloVel"][0].to_physical.to("km s^-1").value.astype(numpy.float32)
     )
 
     return GalaxySlicer(
-        paicos_slicer     = paicos_slicer,
-        bulk_velocity_kms = bulk_velocity_kms,
-        snapshot_number   = snapshot.snapshot_number,
-        is_face_on        = is_face_on,
-        extent_kpc        = extent_kpc,
+        paicos_slicer=paicos_slicer,
+        bulk_velocity_kms=bulk_velocity_kms,
+        snapshot_number=snapshot.snapshot_number,
+        is_face_on=is_face_on,
+        extent_kpc=extent_kpc,
     )
+
 
 ## } MODULE

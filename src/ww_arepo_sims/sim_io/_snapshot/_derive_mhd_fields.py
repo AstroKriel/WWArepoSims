@@ -23,27 +23,38 @@ class _DeriveMHDFields:
     """
 
     @property
-    def plasma_beta(self) -> NDArray[numpy.float32]:
+    def plasma_beta(
+        self,
+    ) -> NDArray[numpy.float32]:
         """
         Thermal-to-magnetic pressure ratio; shape (N,), dimensionless.
 
         `beta = thermal_pressure / magnetic_pressure`. Returns `inf` where `|b| = 0`.
         """
-        thermal_pressure:     NDArray[numpy.float32] = self.thermal_pressure      # pyright: ignore[reportAttributeAccessIssue]
-        magnetic_pressure:    NDArray[numpy.float32] = self.magnetic_energy_density  # pyright: ignore[reportAttributeAccessIssue]
-        with numpy.errstate(divide="ignore", invalid="ignore"):
+        thermal_pressure = self.thermal_pressure  # pyright: ignore[reportAttributeAccessIssue]
+        magnetic_pressure = self.magnetic_energy_density  # pyright: ignore[reportAttributeAccessIssue]
+        with numpy.errstate(
+                divide="ignore",
+                invalid="ignore",
+        ):
             return (thermal_pressure / magnetic_pressure).astype(numpy.float32)
 
     @property
-    def alfven_speed(self) -> NDArray[numpy.float32]:
+    def alfven_speed(
+        self,
+    ) -> NDArray[numpy.float32]:
         """
         Alfven speed `v_A = |b| / sqrt(4 pi density)`; shape (N,), cm s^-1.
 
         Returns `inf` where `density = 0`.
         """
-        b_magnitude: NDArray[numpy.float32] = self.magnetic_field_magnitude  # pyright: ignore[reportAttributeAccessIssue]
-        density:     NDArray[numpy.float32] = self.density                   # pyright: ignore[reportAttributeAccessIssue]
-        with numpy.errstate(divide="ignore", invalid="ignore"):
+        b_magnitude = self.magnetic_field_magnitude  # pyright: ignore[reportAttributeAccessIssue]
+        density = self.density  # pyright: ignore[reportAttributeAccessIssue]
+        with numpy.errstate(
+                divide="ignore",
+                invalid="ignore",
+        ):
             return (b_magnitude / numpy.sqrt(4.0 * numpy.pi * density)).astype(numpy.float32)
+
 
 ## } MODULE

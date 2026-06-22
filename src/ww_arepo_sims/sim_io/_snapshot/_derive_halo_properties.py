@@ -17,9 +17,9 @@ from jormi.ww_io import manage_log
 ## === CONSTANTS
 ##
 
-_INNER_RADIUS_FRACTION           = 0.1
+_INNER_RADIUS_FRACTION = 0.1
 _DENSITY_THRESHOLD_MSUN_PER_KPC3 = 1e7
-_TEMPERATURE_THRESHOLD_K         = 1e6
+_TEMPERATURE_THRESHOLD_K = 1e6
 
 ##
 ## === MIXIN
@@ -69,8 +69,8 @@ class _DeriveHaloProperties:
         paicos_snapshot = self._require_open()  # pyright: ignore[reportAttributeAccessIssue]
         ## read r200c in paicos comoving units so the radial selection stays consistent
         centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
-        r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
-        inner_radius    = _INNER_RADIUS_FRACTION * r200c_comoving
+        r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+        inner_radius = _INNER_RADIUS_FRACTION * r200c_comoving
         inner_indices = paicos.util.get_index_of_radial_range(
             paicos_snapshot["0_Coordinates"],
             centre_comoving,
@@ -79,17 +79,16 @@ class _DeriveHaloProperties:
         )
         inner_snapshot = paicos_snapshot.select(inner_indices, parttype=0)
         density_msun_kpc3 = (
-            inner_snapshot["0_Density"]
-            .to_physical.to(astropy_units.M_sun / astropy_units.kpc ** 3)
+            inner_snapshot["0_Density"].to_physical.to(astropy_units.M_sun / astropy_units.kpc**3)
         )
         temperature_k = inner_snapshot["0_Temperatures"].to_physical.to(astropy_units.K)
         cold_mask = (
-            (density_msun_kpc3  > density_threshold  * inner_snapshot.uq("M_sun / kpc^3"))
-            & (temperature_k    < temperature_threshold * inner_snapshot.uq("K"))
+            (density_msun_kpc3 > density_threshold * inner_snapshot.uq("M_sun / kpc^3"))
+            & (temperature_k < temperature_threshold * inner_snapshot.uq("K"))
         )
-        cold_indices   = numpy.where(cold_mask)[0]
-        cold_snapshot  = inner_snapshot.select(cold_indices, parttype=0)
-        number_cold    = len(cold_snapshot["0_Masses"])
+        cold_indices = numpy.where(cold_mask)[0]
+        cold_snapshot = inner_snapshot.select(cold_indices, parttype=0)
+        number_cold = len(cold_snapshot["0_Masses"])
         manage_log.log_note(text=f"cold dense gas cells selected: {number_cold}.")
         if number_cold == 0:
             manage_log.log_hint(
@@ -97,13 +96,13 @@ class _DeriveHaloProperties:
             )
             angular_momentum = numpy.array([0.0, 0.0, 1.0])
         else:
-            velocity_centre          = paicos_snapshot.Cat.Sub["SubhaloVel"][0]
-            positions                = cold_snapshot["0_Coordinates"][:] - centre_comoving
-            velocities               = cold_snapshot["0_Velocities"][:].to_physical - velocity_centre
-            masses                   = cold_snapshot["0_Masses"]
+            velocity_centre = paicos_snapshot.Cat.Sub["SubhaloVel"][0]
+            positions = cold_snapshot["0_Coordinates"][:] - centre_comoving
+            velocities = cold_snapshot["0_Velocities"][:].to_physical - velocity_centre
+            masses = cold_snapshot["0_Masses"]
             angular_momentum_vectors = numpy.cross(positions, velocities * masses[:, None])
-            angular_momentum         = numpy.sum(angular_momentum_vectors, axis=0)
-            magnitude                = numpy.linalg.norm(angular_momentum)
+            angular_momentum = numpy.sum(angular_momentum_vectors, axis=0)
+            magnitude = numpy.linalg.norm(angular_momentum)
             if magnitude > 0:
                 angular_momentum = angular_momentum / magnitude
         if is_face_on:
@@ -125,7 +124,7 @@ class _DeriveHaloProperties:
         """
         paicos_snapshot = self._require_open()  # pyright: ignore[reportAttributeAccessIssue]
         centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
-        r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+        r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
         inner_indices = paicos.util.get_index_of_radial_range(
             paicos_snapshot["0_Coordinates"],
             centre_comoving,
@@ -140,7 +139,12 @@ class _DeriveHaloProperties:
             )
             return halo_properties.bulk_velocity.copy()
         velocities = inner_snapshot["0_Velocities"].to_physical.to("km s^-1").value
-        bulk_velocity = numpy.average(velocities, axis=0, weights=masses)
+        bulk_velocity = numpy.average(
+            velocities,
+            axis=0,
+            weights=masses,
+        )
         return bulk_velocity.astype(numpy.float32)
+
 
 ## } MODULE

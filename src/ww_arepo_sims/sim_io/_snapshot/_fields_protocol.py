@@ -25,16 +25,40 @@ class SnapshotProtocol(Protocol):
     """
 
     @property
-    def density(self) -> NDArray[numpy.float32]: ...
+    def density(
+        self,
+    ) -> NDArray[numpy.float32]:
+        ...
+
     @property
-    def internal_energy(self) -> NDArray[numpy.float32]: ...
+    def internal_energy(
+        self,
+    ) -> NDArray[numpy.float32]:
+        ...
+
     @property
-    def magnetic_field(self) -> NDArray[numpy.float32]: ...
+    def magnetic_field(
+        self,
+    ) -> NDArray[numpy.float32]:
+        ...
+
     @property
-    def masses(self) -> NDArray[numpy.float32]: ...
+    def masses(
+        self,
+    ) -> NDArray[numpy.float32]:
+        ...
+
     @property
-    def positions(self) -> NDArray[numpy.float32]: ...
+    def positions(
+        self,
+    ) -> NDArray[numpy.float32]:
+        ...
+
     @property
-    def velocities(self) -> NDArray[numpy.float32]: ...
+    def velocities(
+        self,
+    ) -> NDArray[numpy.float32]:
+        ...
+
 
 ## } MODULE

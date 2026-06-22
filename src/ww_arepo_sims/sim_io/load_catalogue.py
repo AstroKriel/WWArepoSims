@@ -42,8 +42,9 @@ class HaloProperties:
     """
 
     position: NDArray[numpy.float32]
-    bulk_velocity:   NDArray[numpy.float32]
-    virial_radius:   float
+    bulk_velocity: NDArray[numpy.float32]
+    virial_radius: float
+
 
 ##
 ## === FUNCTIONS
@@ -65,26 +66,20 @@ def load_halo_properties(
     """
     paicos_snapshot = snapshot._require_open()
     catalogue = paicos_snapshot.Cat
-    position = (
-        catalogue.Sub["SubhaloPos"][subhalo_index]
-        .to_physical.to("kpc").value
-        .astype(numpy.float32)
-    )
+    position = (catalogue.Sub["SubhaloPos"][subhalo_index].to_physical.to("kpc").value.astype(numpy.float32))
     bulk_velocity = (
-        catalogue.Sub["SubhaloVel"][subhalo_index]
-        .to_physical.to("km s^-1").value
-        .astype(numpy.float32)
+        catalogue.Sub["SubhaloVel"][subhalo_index].to_physical.to("km s^-1").value.astype(numpy.float32)
     )
     virial_radius = float(
-        catalogue.Group["Group_R_Crit200"][group_index]
-        .to_physical.to("kpc").value
+        catalogue.Group["Group_R_Crit200"][group_index].to_physical.to("kpc").value,
     )
     manage_log.log_note(text=f"galaxy centre: {position} kpc.")
     manage_log.log_note(text=f"virial radius: {virial_radius:.1f} kpc.")
     return HaloProperties(
-        position = position,
-        bulk_velocity   = bulk_velocity,
-        virial_radius   = virial_radius,
+        position=position,
+        bulk_velocity=bulk_velocity,
+        virial_radius=virial_radius,
     )
+
 
 ## } MODULE

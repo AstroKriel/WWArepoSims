@@ -31,10 +31,10 @@ from ww_arepo_sims.sim_io._snapshot import (
 
 
 class ArepoSnapshot(
-    _DeriveHaloProperties,
-    _DeriveThermalFields,
-    _DeriveMagneticFields,
-    _DeriveMHDFields,
+        _DeriveHaloProperties,
+        _DeriveThermalFields,
+        _DeriveMagneticFields,
+        _DeriveMHDFields,
 ):
     """
     Thin wrapper around a paicos Snapshot.
@@ -59,12 +59,14 @@ class ArepoSnapshot(
         *,
         basename: str = "snapshot",
     ) -> None:
-        self._data_directory      = Path(data_directory)
-        self._snapshot_number     = snapshot_number
-        self._basename            = basename
+        self._data_directory = Path(data_directory)
+        self._snapshot_number = snapshot_number
+        self._basename = basename
         self._paicos_snapshot: Any = None
 
-    def __enter__(self) -> "ArepoSnapshot":
+    def __enter__(
+        self,
+    ) -> "ArepoSnapshot":
         manage_log.log_task(text=f"loading snapshot {self._snapshot_number:03d}")
         self._paicos_snapshot = paicos.Snapshot(
             str(self._data_directory),
@@ -86,7 +88,9 @@ class ArepoSnapshot(
     ## --- GUARDS
     ##
 
-    def _require_open(self) -> Any:
+    def _require_open(
+        self,
+    ) -> Any:
         """Return `self._paicos_snapshot`; raise if not inside a context manager."""
         if self._paicos_snapshot is None:
             msg = "snapshot is not open; use `ArepoSnapshot` as a context manager."
@@ -99,18 +103,24 @@ class ArepoSnapshot(
     ##
 
     @property
-    def snapshot_number(self) -> int:
+    def snapshot_number(
+        self,
+    ) -> int:
         """Snapshot number."""
         return self._snapshot_number
 
     @property
-    def redshift(self) -> float:
+    def redshift(
+        self,
+    ) -> float:
         """Snapshot redshift."""
         paicos_snapshot = self._require_open()
         return float(paicos_snapshot.z)
 
     @property
-    def scale_factor(self) -> float:
+    def scale_factor(
+        self,
+    ) -> float:
         """Snapshot scale factor `a = 1 / (1 + z)`."""
         return 1.0 / (1.0 + self.redshift)
 
@@ -119,39 +129,52 @@ class ArepoSnapshot(
     ##
 
     @property
-    def positions(self) -> NDArray[numpy.float32]:
+    def positions(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Cell centroids in physical coordinates; shape (N, 3), kpc."""
         paicos_snapshot = self._require_open()
         return paicos_snapshot["0_Coordinates"].to_physical.to("kpc").value.astype(numpy.float32)
 
     @property
-    def velocities(self) -> NDArray[numpy.float32]:
+    def velocities(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Cell velocities in the simulation frame; shape (N, 3), km s^-1."""
         paicos_snapshot = self._require_open()
         return paicos_snapshot["0_Velocities"].to_physical.to("km s^-1").value.astype(numpy.float32)
 
     @property
-    def masses(self) -> NDArray[numpy.float32]:
+    def masses(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Cell masses; shape (N,), M_sun."""
         paicos_snapshot = self._require_open()
         return paicos_snapshot["0_Masses"].to_physical.to("M_sun").value.astype(numpy.float32)
 
     @property
-    def density(self) -> NDArray[numpy.float32]:
+    def density(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Gas density; shape (N,), g cm^-3."""
         paicos_snapshot = self._require_open()
         return paicos_snapshot["0_Density"].to_physical.to("g cm^-3").value.astype(numpy.float32)
 
     @property
-    def internal_energy(self) -> NDArray[numpy.float32]:
+    def internal_energy(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Specific internal energy; shape (N,), erg g^-1."""
         paicos_snapshot = self._require_open()
         return paicos_snapshot["0_InternalEnergy"].to_physical.to("erg g^-1").value.astype(numpy.float32)
 
     @property
-    def magnetic_field(self) -> NDArray[numpy.float32]:
+    def magnetic_field(
+        self,
+    ) -> NDArray[numpy.float32]:
         """Magnetic field vector; shape (N, 3), Gauss."""
         paicos_snapshot = self._require_open()
         return paicos_snapshot["0_MagneticField"].to_physical.to("gauss").value.astype(numpy.float32)
+
 
 ## } MODULE

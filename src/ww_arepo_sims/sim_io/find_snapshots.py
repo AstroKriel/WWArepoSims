@@ -54,4 +54,5 @@ def get_catalogue_path(
     """Return the expected path of the Subfind FoF catalogue HDF5 file; does not check existence."""
     return Path(data_directory) / f"{basename}_{snapshot_number:03d}.hdf5"
 
+
 ## } MODULE

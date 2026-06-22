@@ -24,14 +24,34 @@ from ww_arepo_sims.sim_io.make_slice import make_galaxy_slice
 
 def _parse_args() -> argparse.Namespace:
     parser = argparse.ArgumentParser(
-        description="plot face-on and edge-on MHD slices of an Arepo galaxy snapshot"
+        description="plot face-on and edge-on MHD slices of an Arepo galaxy snapshot",
     )
-    parser.add_argument("data_dir",  type=Path, help="snapshot directory")
-    parser.add_argument("fig_dir",   type=Path, help="output figure directory")
-    parser.add_argument("--snap",    type=int,  help="snapshot number (default: last)")
-    parser.add_argument("--npix",    type=int,  default=512)
-    parser.add_argument("--width",   type=float, default=0.5,
-                        help="half-FOV as fraction of R200c (default 0.5)")
+    parser.add_argument(
+        "data_dir",
+        type=Path,
+        help="snapshot directory",
+    )
+    parser.add_argument(
+        "fig_dir",
+        type=Path,
+        help="output figure directory",
+    )
+    parser.add_argument(
+        "--snap",
+        type=int,
+        help="snapshot number (default: last)",
+    )
+    parser.add_argument(
+        "--npix",
+        type=int,
+        default=512,
+    )
+    parser.add_argument(
+        "--width",
+        type=float,
+        default=0.5,
+        help="half-FOV as fraction of R200c (default 0.5)",
+    )
     return parser.parse_args()
 
 
@@ -65,7 +85,11 @@ def main() -> None:
             _plot_slice(slc, args.fig_dir)
 
 
-def _plot_slice(slc: object, fig_dir: Path) -> None:
+def _plot_slice(
+    slc: object,
+    fig_dir: Path,
+) -> None:
     raise NotImplementedError
+
 
 ## } MODULE
