@@ -11,6 +11,7 @@ from typing import Any
 
 ## third-party
 import numpy
+import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
@@ -64,7 +65,6 @@ class ArepoSnapshot(
         self._paicos_snapshot: Any = None
 
     def __enter__(self) -> "ArepoSnapshot":
-        import paicos
         manage_log.log_task(text=f"loading snapshot {self._snapshot_number:03d}")
         self._paicos_snapshot = paicos.Snapshot(
             str(self._data_directory),
