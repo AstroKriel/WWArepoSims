@@ -34,7 +34,7 @@ class _DeriveThermalFields:
     """
 
     @property
-    def temperature(
+    def temperature_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """
@@ -42,11 +42,11 @@ class _DeriveThermalFields:
 
         `temperature = (gamma - 1) * mu * m_p * internal_energy / k_B`
         """
-        internal_energy = self.internal_energy  # pyright: ignore[reportAttributeAccessIssue]
-        return (_TEMPERATURE_CONVERSION_FACTOR * internal_energy).astype(numpy.float32)
+        internal_energy_sfield = self.internal_energy_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        return (_TEMPERATURE_CONVERSION_FACTOR * internal_energy_sfield).astype(numpy.float32)
 
     @property
-    def thermal_pressure(
+    def thermal_pressure_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """
@@ -54,9 +54,8 @@ class _DeriveThermalFields:
 
         `thermal_pressure = (gamma - 1) * density * internal_energy`
         """
-        density = self.density  # pyright: ignore[reportAttributeAccessIssue]
-        internal_energy = self.internal_energy  # pyright: ignore[reportAttributeAccessIssue]
-        return ((_GAMMA - 1.0) * density * internal_energy).astype(numpy.float32)
-
+        density_sfield = self.density_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        internal_energy_sfield = self.internal_energy_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        return ((_GAMMA - 1.0) * density_sfield * internal_energy_sfield).astype(numpy.float32)
 
 ## } MODULE

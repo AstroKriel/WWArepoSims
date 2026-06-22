@@ -47,8 +47,8 @@ class ArepoSnapshot(
     ---
     ```python
     with ArepoSnapshot(data_directory, snapshot_number) as snapshot:
-        density     = snapshot.density      # (N,) float32, g cm^-3
-        temperature = snapshot.temperature  # (N,) float32, K
+        density_sfield     = snapshot.density_sfield      # (N,) float32, g cm^-3
+        temperature_sfield = snapshot.temperature_sfield  # (N,) float32, K
     ```
     """
 
@@ -129,7 +129,7 @@ class ArepoSnapshot(
     ##
 
     @property
-    def positions(
+    def position_vfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Cell centroids in physical coordinates; shape (N, 3), kpc."""
@@ -137,7 +137,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Coordinates"].to_physical.to("kpc").value.astype(numpy.float32)
 
     @property
-    def velocities(
+    def velocity_vfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Cell velocities in the simulation frame; shape (N, 3), km s^-1."""
@@ -145,7 +145,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Velocities"].to_physical.to("km s^-1").value.astype(numpy.float32)
 
     @property
-    def masses(
+    def mass_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Cell masses; shape (N,), M_sun."""
@@ -153,7 +153,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Masses"].to_physical.to("M_sun").value.astype(numpy.float32)
 
     @property
-    def density(
+    def density_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Gas density; shape (N,), g cm^-3."""
@@ -161,7 +161,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Density"].to_physical.to("g cm^-3").value.astype(numpy.float32)
 
     @property
-    def internal_energy(
+    def internal_energy_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Specific internal energy; shape (N,), erg g^-1."""
@@ -169,7 +169,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_InternalEnergy"].to_physical.to("erg g^-1").value.astype(numpy.float32)
 
     @property
-    def magnetic_field(
+    def magnetic_vfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Magnetic field vector; shape (N, 3), Gauss."""

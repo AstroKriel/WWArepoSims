@@ -18,12 +18,13 @@ class _DeriveMHDFields:
     Combined MHD quantities requiring both thermal and magnetic fields.
 
     All properties operate on all N cells; use for selection and histograms,
-    not on the slicing path. Resolves `thermal_pressure` and `magnetic_energy_density`
-    from `_DeriveThermalFields` and `_DeriveMagneticFields` via MRO.
+    not on the slicing path. Resolves `thermal_pressure_sfield` and
+    `magnetic_energy_density_sfield` from `_DeriveThermalFields` and
+    `_DeriveMagneticFields` via MRO.
     """
 
     @property
-    def plasma_beta(
+    def plasma_beta_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """
@@ -31,16 +32,13 @@ class _DeriveMHDFields:
 
         `beta = thermal_pressure / magnetic_pressure`. Returns `inf` where `|b| = 0`.
         """
-        thermal_pressure = self.thermal_pressure  # pyright: ignore[reportAttributeAccessIssue]
-        magnetic_pressure = self.magnetic_energy_density  # pyright: ignore[reportAttributeAccessIssue]
-        with numpy.errstate(
-                divide="ignore",
-                invalid="ignore",
-        ):
-            return (thermal_pressure / magnetic_pressure).astype(numpy.float32)
+        thermal_pressure_sfield = self.thermal_pressure_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        magnetic_pressure_sfield = self.magnetic_energy_density_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        with numpy.errstate(divide="ignore", invalid="ignore"):
+            return (thermal_pressure_sfield / magnetic_pressure_sfield).astype(numpy.float32)
 
     @property
-    def alfven_speed(
+    def alfven_speed_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """
@@ -48,13 +46,11 @@ class _DeriveMHDFields:
 
         Returns `inf` where `density = 0`.
         """
-        magnetic_field_magnitude = self.magnetic_field_magnitude  # pyright: ignore[reportAttributeAccessIssue]
-        density = self.density  # pyright: ignore[reportAttributeAccessIssue]
-        with numpy.errstate(
-                divide="ignore",
-                invalid="ignore",
-        ):
-            return (magnetic_field_magnitude / numpy.sqrt(4.0 * numpy.pi * density)).astype(numpy.float32)
-
+        magnetic_field_magnitude_sfield = self.magnetic_field_magnitude_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        density_sfield = self.density_sfield  # pyright: ignore[reportAttributeAccessIssue]
+        with numpy.errstate(divide="ignore", invalid="ignore"):
+            return (
+                magnetic_field_magnitude_sfield / numpy.sqrt(4.0 * numpy.pi * density_sfield)
+            ).astype(numpy.float32)
 
 ## } MODULE

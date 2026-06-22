@@ -82,43 +82,43 @@ class GalaxySlicer:
     ## --- primitives
     ##
 
-    def slice_density(
+    def slice_density_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Volume-weighted density slice; shape (npix_y, npix_x), g cm^-3."""
-        if "density" not in self._cache:
-            self._cache["density"] = (
+        if "density_sfield" not in self._cache:
+            self._cache["density_sfield"] = (
                 self._slicer.slice_variable("0_Density").to_physical.to("g cm^-3").value.astype(
                     numpy.float32
                 )
             )
-        return self._cache["density"]
+        return self._cache["density_sfield"]
 
-    def slice_internal_energy(
+    def slice_internal_energy_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Volume-weighted specific internal energy slice; shape (npix_y, npix_x), erg g^-1."""
-        if "internal_energy" not in self._cache:
-            self._cache["internal_energy"] = (
+        if "internal_energy_sfield" not in self._cache:
+            self._cache["internal_energy_sfield"] = (
                 self._slicer.slice_variable("0_InternalEnergy").to_physical.to("erg g^-1").value.astype(
                     numpy.float32
                 )
             )
-        return self._cache["internal_energy"]
+        return self._cache["internal_energy_sfield"]
 
-    def slice_magnetic_field(
+    def slice_magnetic_vfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Volume-weighted magnetic field slice; shape (npix_y, npix_x, 3), Gauss."""
-        if "magnetic_field" not in self._cache:
-            self._cache["magnetic_field"] = (
+        if "magnetic_vfield" not in self._cache:
+            self._cache["magnetic_vfield"] = (
                 self._slicer.slice_variable("0_MagneticField").to_physical.to("gauss").value.astype(
                     numpy.float32
                 )
             )
-        return self._cache["magnetic_field"]
+        return self._cache["magnetic_vfield"]
 
-    def slice_velocity(
+    def slice_velocity_vfield(
         self,
     ) -> NDArray[numpy.float32]:
         """
@@ -127,44 +127,44 @@ class GalaxySlicer:
         Subhalo bulk velocity is subtracted so the result shows kinematics relative to
         the galaxy centre of mass.
         """
-        if "velocity" not in self._cache:
+        if "velocity_vfield" not in self._cache:
             velocity_raw = (self._slicer.slice_variable("0_Velocities").to_physical.to("km s^-1").value)
-            self._cache["velocity"] = (
+            self._cache["velocity_vfield"] = (
                 (velocity_raw -
                  self._bulk_velocity_kms[numpy.newaxis, numpy.newaxis, :]).astype(numpy.float32)
             )
-        return self._cache["velocity"]
+        return self._cache["velocity_vfield"]
 
     ##
     ## --- derived
     ##
 
-    def compute_temperature(
+    def compute_temperature_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Temperature from sliced internal energy; shape (npix_y, npix_x), K."""
-        return (_TEMPERATURE_CONVERSION_FACTOR * self.slice_internal_energy()).astype(numpy.float32)
+        return (_TEMPERATURE_CONVERSION_FACTOR * self.slice_internal_energy_sfield()).astype(numpy.float32)
 
-    def compute_thermal_pressure(
+    def compute_thermal_pressure_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Thermal pressure `(gamma - 1) * rho * u`; shape (npix_y, npix_x), dyn cm^-2."""
-        return ((_GAMMA - 1.0) * self.slice_density() * self.slice_internal_energy()).astype(numpy.float32)
+        return ((_GAMMA - 1.0) * self.slice_density_sfield() * self.slice_internal_energy_sfield()).astype(numpy.float32)
 
-    def compute_magnetic_field_magnitude(
+    def compute_magnetic_field_magnitude_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Magnetic field magnitude `|b|`; shape (npix_y, npix_x), Gauss."""
-        return numpy.linalg.norm(self.slice_magnetic_field(), axis=-1).astype(numpy.float32)
+        return numpy.linalg.norm(self.slice_magnetic_vfield(), axis=-1).astype(numpy.float32)
 
-    def compute_magnetic_energy_density(
+    def compute_magnetic_energy_density_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Magnetic energy density `b^2 / (8 pi)`; shape (npix_y, npix_x), erg cm^-3."""
-        b_magnitude_sq = numpy.sum(self.slice_magnetic_field()**2, axis=-1)
+        b_magnitude_sq = numpy.sum(self.slice_magnetic_vfield()**2, axis=-1)
         return (b_magnitude_sq / (8.0 * numpy.pi)).astype(numpy.float32)
 
-    def compute_plasma_beta(
+    def compute_plasma_beta_sfield(
         self,
     ) -> NDArray[numpy.float32]:
         """Thermal-to-magnetic pressure ratio; shape (npix_y, npix_x), dimensionless."""
@@ -172,8 +172,8 @@ class GalaxySlicer:
                 divide="ignore",
                 invalid="ignore",
         ):
-            return (self.compute_thermal_pressure() /
-                    self.compute_magnetic_energy_density()).astype(numpy.float32)
+            return (self.compute_thermal_pressure_sfield() /
+                    self.compute_magnetic_energy_density_sfield()).astype(numpy.float32)
 
 
 ##
