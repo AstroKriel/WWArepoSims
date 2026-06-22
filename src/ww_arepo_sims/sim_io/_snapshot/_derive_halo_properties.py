@@ -63,12 +63,10 @@ class _DeriveHaloProperties:
             Maximum temperature for cold gas selection, K.
         """
         paicos_snapshot = self._require_open()  # type: ignore[attr-defined]
-
         ## read r200c in paicos comoving units so the radial selection stays consistent
         centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
         r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
         inner_radius    = _INNER_RADIUS_FRACTION * r200c_comoving
-
         inner_indices = paicos.util.get_index_of_radial_range(
             paicos_snapshot["0_Coordinates"],
             centre_comoving,
@@ -76,7 +74,6 @@ class _DeriveHaloProperties:
             inner_radius,
         )
         inner_snapshot = paicos_snapshot.select(inner_indices, parttype=0)
-
         from astropy import units as astropy_units
         density_msun_kpc3 = (
             inner_snapshot["0_Density"]
@@ -90,9 +87,7 @@ class _DeriveHaloProperties:
         cold_indices   = numpy.where(cold_mask)[0]
         cold_snapshot  = inner_snapshot.select(cold_indices, parttype=0)
         number_cold    = len(cold_snapshot["0_Masses"])
-
         manage_log.log_note(text=f"cold dense gas cells selected: {number_cold}.")
-
         if number_cold == 0:
             manage_log.log_hint(
                 text="no cold dense gas found; defaulting to z-axis orientation.",
@@ -108,7 +103,6 @@ class _DeriveHaloProperties:
             magnitude                = numpy.linalg.norm(angular_momentum)
             if magnitude > 0:
                 angular_momentum = angular_momentum / magnitude
-
         if is_face_on:
             return paicos.Orientation(normal_vector=angular_momentum)
         orientation = paicos.Orientation(perp_vector1=angular_momentum)
@@ -136,7 +130,6 @@ class _DeriveHaloProperties:
         paicos_snapshot = self._require_open()  # type: ignore[attr-defined]
         centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
         r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
-
         inner_indices = paicos.util.get_index_of_radial_range(
             paicos_snapshot["0_Coordinates"],
             centre_comoving,
@@ -145,13 +138,11 @@ class _DeriveHaloProperties:
         )
         inner_snapshot = paicos_snapshot.select(inner_indices, parttype=0)
         masses = inner_snapshot["0_Masses"].to_physical.to("M_sun").value
-
         if masses.size == 0:
             manage_log.log_hint(
                 text="no cells in inner halo; returning subhalo bulk velocity.",
             )
             return halo_properties.bulk_velocity.copy()
-
         velocities = inner_snapshot["0_Velocities"].to_physical.to("km s^-1").value
         bulk_velocity = numpy.average(velocities, axis=0, weights=masses)
         return bulk_velocity.astype(numpy.float32)

@@ -192,13 +192,11 @@ def make_galaxy_slicer(
         Pixel resolution along the shorter (height) axis.
     """
     paicos_snapshot = snapshot._require_open()  # type: ignore[attr-defined]
-
     manage_log.log_task(text="computing disc orientation")
     orientation = snapshot.compute_disc_orientation(
         halo_properties=halo_properties,
         is_face_on=is_face_on,
     )
-
     manage_log.log_task(text="building slicer")
     r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
     half_height     = width_r200c * r200c_comoving

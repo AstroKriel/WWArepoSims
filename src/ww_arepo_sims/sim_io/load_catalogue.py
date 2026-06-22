@@ -71,7 +71,6 @@ def load_halo_properties(
     """
     paicos_snapshot = snapshot._require_open()
     catalogue = paicos_snapshot.Cat
-
     position = (
         catalogue.Sub["SubhaloPos"][subhalo_index]
         .to_physical.to("kpc").value
@@ -86,10 +85,8 @@ def load_halo_properties(
         catalogue.Group["Group_R_Crit200"][group_index]
         .to_physical.to("kpc").value
     )
-
     manage_log.log_note(text=f"galaxy centre: {position} kpc.")
     manage_log.log_note(text=f"virial radius: {virial_radius:.1f} kpc.")
-
     return HaloProperties(
         position = position,
         bulk_velocity   = bulk_velocity,
