@@ -29,8 +29,8 @@ class _DeriveMHDFields:
 
         `beta = thermal_pressure / magnetic_pressure`. Returns `inf` where `|b| = 0`.
         """
-        thermal_pressure:     NDArray[numpy.float32] = self.thermal_pressure      # type: ignore[attr-defined]
-        magnetic_pressure:    NDArray[numpy.float32] = self.magnetic_energy_density  # type: ignore[attr-defined]
+        thermal_pressure:     NDArray[numpy.float32] = self.thermal_pressure      # pyright: ignore[reportAttributeAccessIssue]
+        magnetic_pressure:    NDArray[numpy.float32] = self.magnetic_energy_density  # pyright: ignore[reportAttributeAccessIssue]
         with numpy.errstate(divide="ignore", invalid="ignore"):
             return (thermal_pressure / magnetic_pressure).astype(numpy.float32)
 
@@ -41,8 +41,8 @@ class _DeriveMHDFields:
 
         Returns `inf` where `density = 0`.
         """
-        b_magnitude: NDArray[numpy.float32] = self.magnetic_field_magnitude  # type: ignore[attr-defined]
-        density:     NDArray[numpy.float32] = self.density                   # type: ignore[attr-defined]
+        b_magnitude: NDArray[numpy.float32] = self.magnetic_field_magnitude  # pyright: ignore[reportAttributeAccessIssue]
+        density:     NDArray[numpy.float32] = self.density                   # pyright: ignore[reportAttributeAccessIssue]
         with numpy.errstate(divide="ignore", invalid="ignore"):
             return (b_magnitude / numpy.sqrt(4.0 * numpy.pi * density)).astype(numpy.float32)
 

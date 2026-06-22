@@ -37,7 +37,7 @@ class _DeriveHaloProperties:
     def compute_disc_orientation(
         self,
         *,
-        halo_properties: "HaloProperties",  # type: ignore[name-defined]
+        halo_properties: "HaloProperties",  # pyright: ignore[reportUndefinedVariable]
         is_face_on: bool = True,
         density_threshold: float = _DENSITY_THRESHOLD_MSUN_PER_KPC3,
         temperature_threshold: float = _TEMPERATURE_THRESHOLD_K,
@@ -54,15 +54,18 @@ class _DeriveHaloProperties:
         ---
         - `halo_properties`:
             Galaxy-frame reference from `load_catalogue.load_halo_properties`.
+
         - `is_face_on`:
             `True` sets the normal along the angular momentum vector (face-on);
             `False` rotates 90 deg for an edge-on view.
+
         - `density_threshold`:
             Minimum density for cold gas selection, M_sun kpc^-3.
+
         - `temperature_threshold`:
             Maximum temperature for cold gas selection, K.
         """
-        paicos_snapshot = self._require_open()  # type: ignore[attr-defined]
+        paicos_snapshot = self._require_open()  # pyright: ignore[reportAttributeAccessIssue]
         ## read r200c in paicos comoving units so the radial selection stays consistent
         centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
         r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
@@ -112,22 +115,15 @@ class _DeriveHaloProperties:
     def compute_bulk_velocity(
         self,
         *,
-        halo_properties: "HaloProperties",  # type: ignore[name-defined]
+        halo_properties: "HaloProperties",  # pyright: ignore[reportUndefinedVariable]
         inner_radius_fraction: float = _INNER_RADIUS_FRACTION,
     ) -> NDArray[numpy.float32]:
         """
         Return the mass-weighted bulk velocity of gas within `inner_radius_fraction * R200c`.
 
         Falls back to `halo_properties.bulk_velocity` if no cells are found in the inner region.
-
-        Parameters
-        ---
-        - `halo_properties`:
-            Galaxy-frame reference from `load_catalogue.load_halo_properties`.
-        - `inner_radius_fraction`:
-            Selection radius as a fraction of R200c.
         """
-        paicos_snapshot = self._require_open()  # type: ignore[attr-defined]
+        paicos_snapshot = self._require_open()  # pyright: ignore[reportAttributeAccessIssue]
         centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
         r200c_comoving  = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
         inner_indices = paicos.util.get_index_of_radial_range(

@@ -40,7 +40,7 @@ class _DeriveThermalFields:
 
         `temperature = (gamma - 1) * mu * m_p * internal_energy / k_B`
         """
-        internal_energy: NDArray[numpy.float32] = self.internal_energy  # type: ignore[attr-defined]
+        internal_energy: NDArray[numpy.float32] = self.internal_energy  # pyright: ignore[reportAttributeAccessIssue]
         return (_TEMPERATURE_CONVERSION_FACTOR * internal_energy).astype(numpy.float32)
 
     @property
@@ -50,8 +50,8 @@ class _DeriveThermalFields:
 
         `thermal_pressure = (gamma - 1) * density * internal_energy`
         """
-        density:          NDArray[numpy.float32] = self.density          # type: ignore[attr-defined]
-        internal_energy:  NDArray[numpy.float32] = self.internal_energy  # type: ignore[attr-defined]
+        density:          NDArray[numpy.float32] = self.density          # pyright: ignore[reportAttributeAccessIssue]
+        internal_energy:  NDArray[numpy.float32] = self.internal_energy  # pyright: ignore[reportAttributeAccessIssue]
         return ((_GAMMA - 1.0) * density * internal_energy).astype(numpy.float32)
 
 ## } MODULE

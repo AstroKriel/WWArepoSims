@@ -180,18 +180,23 @@ def make_galaxy_slicer(
     ---
     - `snapshot`:
         Open `ArepoSnapshot` instance.
+
     - `halo_properties`:
         Galaxy-frame reference from `load_catalogue.load_halo_properties`.
+
     - `is_face_on`:
         `True` for a face-on view along the angular momentum; `False` for edge-on.
+
     - `width_r200c`:
         Half-height of the field of view as a fraction of R200c.
+
     - `aspect`:
         Width-to-height ratio; default 2.0.
+
     - `npix`:
         Pixel resolution along the shorter (height) axis.
     """
-    paicos_snapshot = snapshot._require_open()  # type: ignore[attr-defined]
+    paicos_snapshot = snapshot._require_open()  # pyright: ignore[reportAttributeAccessIssue]
     manage_log.log_task(text="computing disc orientation")
     orientation = snapshot.compute_disc_orientation(
         halo_properties=halo_properties,

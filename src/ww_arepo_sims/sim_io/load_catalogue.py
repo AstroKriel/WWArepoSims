@@ -33,8 +33,10 @@ class HaloProperties:
     ---
     - `position`:
         Subhalo centre of potential; shape (3,), kpc.
+
     - `bulk_velocity`:
         Subhalo bulk velocity; shape (3,), km s^-1.
+
     - `virial_radius`:
         Radius enclosing 200 times the critical density (R200c); scalar, kpc.
     """
@@ -55,19 +57,11 @@ def load_halo_properties(
     group_index: int = 0,
 ) -> HaloProperties:
     """
-    Read centre, bulk velocity, and R200c from the Subfind catalogue attached to `snapshot`.
+    Load position, bulk velocity, and virial radius from the Subfind catalogue attached to `snapshot`.
 
-    Accesses `snapshot._paicos_snapshot.Cat`, which paicos populates automatically
-    when the catalogue file (`fof_subhalo_tab_NNN.hdf5`) is co-located with the snapshot.
-
-    Parameters
-    ---
-    - `snapshot`:
-        Open `ArepoSnapshot` instance.
-    - `subhalo_index`:
-        Row index into `SubhaloPos` and `SubhaloVel`; 0 selects the primary subhalo.
-    - `group_index`:
-        Row index into `Group_R_Crit200`; 0 selects the most massive group.
+    Accesses `snapshot._paicos_snapshot.Cat`, which paicos populates automatically when the
+    catalogue file (`fof_subhalo_tab_NNN.hdf5`) is co-located with the snapshot. Index 0
+    selects the primary subhalo and the most massive group by convention.
     """
     paicos_snapshot = snapshot._require_open()
     catalogue = paicos_snapshot.Cat
