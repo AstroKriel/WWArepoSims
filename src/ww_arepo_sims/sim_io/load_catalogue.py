@@ -6,11 +6,17 @@
 
 ## stdlib
 from dataclasses import dataclass
-from typing import Any
+from typing import TYPE_CHECKING
 
 ## third-party
 import numpy
 from numpy.typing import NDArray
+
+## personal (local)
+from jormi.ww_io import manage_log
+
+if TYPE_CHECKING:
+    from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
 
 ##
 ## === DATA STRUCTURES
@@ -20,15 +26,23 @@ from numpy.typing import NDArray
 @dataclass(frozen=True)
 class HaloProperties:
     """
-    Galaxy-frame properties read from the Subfind FoF catalogue.
+    Galaxy-frame properties of the primary subhalo from the Subfind FoF catalogue.
 
-    Fields correspond to the primary subhalo (index 0) of the first FoF group.
     All quantities are in physical units.
+
+    Fields
+    ---
+    - `centre`:
+        Subhalo centre of potential; shape (3,), kpc.
+    - `velocity`:
+        Subhalo bulk velocity; shape (3,), km s^-1.
+    - `r200c`:
+        Radius enclosing 200 times the critical density; scalar, kpc.
     """
 
-    centre:   NDArray[numpy.float32]  # (3,) kpc
-    velocity: NDArray[numpy.float32]  # (3,) km s^-1
-    r200c:    float                   # kpc
+    centre:   NDArray[numpy.float32]
+    velocity: NDArray[numpy.float32]
+    r200c:    float
 
 ##
 ## === FUNCTIONS
@@ -36,20 +50,47 @@ class HaloProperties:
 
 
 def load_halo_properties(
-    snapshot: Any,
+    snap: "ArepoSnapshot",
     *,
     subhalo_index: int = 0,
     group_index: int = 0,
 ) -> HaloProperties:
     """
-    Read centre, bulk velocity, and R200c from the Subfind catalogue attached to `snapshot`.
+    Read centre, bulk velocity, and R200c from the Subfind catalogue attached to `snap`.
+
+    Accesses `snap._snap.Cat`, which paicos populates automatically when the
+    catalogue file (`fof_subhalo_tab_NNN.hdf5`) is co-located with the snapshot.
 
     Parameters
     ---
-    - `snapshot`: `ArepoSnapshot` instance with a loaded paicos Snapshot.
-    - `subhalo_index`: index into `SubhaloPos` / `SubhaloVel`; default 0 (primary subhalo).
-    - `group_index`: index into `Group_R_Crit200`; default 0 (most massive group).
+    - `snap`:
+        Open `ArepoSnapshot` instance.
+    - `subhalo_index`:
+        Row index into `SubhaloPos` and `SubhaloVel`; 0 selects the primary subhalo.
+    - `group_index`:
+        Row index into `Group_R_Crit200`; 0 selects the most massive group.
     """
-    raise NotImplementedError
+    paicos_snap = snap._require_open()
+    cat = paicos_snap.Cat
+
+    centre = (
+        cat.Sub["SubhaloPos"][subhalo_index]
+        .to_physical.to("kpc").value
+        .astype(numpy.float32)
+    )
+    velocity = (
+        cat.Sub["SubhaloVel"][subhalo_index]
+        .to_physical.to("km s^-1").value
+        .astype(numpy.float32)
+    )
+    r200c = float(
+        cat.Group["Group_R_Crit200"][group_index]
+        .to_physical.to("kpc").value
+    )
+
+    manage_log.log_note(text=f"galaxy centre: {centre} kpc.")
+    manage_log.log_note(text=f"R200c: {r200c:.1f} kpc.")
+
+    return HaloProperties(centre=centre, velocity=velocity, r200c=r200c)
 
 ## } MODULE

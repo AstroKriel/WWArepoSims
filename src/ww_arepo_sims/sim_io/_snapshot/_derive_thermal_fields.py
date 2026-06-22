@@ -9,39 +9,48 @@ import numpy
 from numpy.typing import NDArray
 
 ##
-## === MIXIN
+## === CONSTANTS
 ##
 
-_MEAN_MOLECULAR_WEIGHT = 0.6    # fully ionised solar-metallicity gas
-_GAMMA                 = 5.0 / 3.0
-_K_BOLTZMANN_CGS       = 1.380649e-16   # erg K^-1
-_M_PROTON_CGS          = 1.6726219e-24  # g
+_GAMMA          = 5.0 / 3.0
+_MU             = 0.6          # fully ionised solar-metallicity gas
+_M_PROTON_G     = 1.6726219e-24
+_K_BOLTZMANN_CGS = 1.380649e-16
+
+##
+## === MIXIN
+##
 
 
 class _DeriveThermalFields:
     """
-    Mixin: temperature and thermal pressure derived from density and internal energy.
+    Thermal fields derived from density and specific internal energy.
 
-    Assumes fully ionised gas (mu = 0.6). Implement using data from `SnapshotProtocol`.
+    Assumes fully ionised gas with a fixed mean molecular weight `mu = 0.6`.
+    All properties operate on all N cells; use for selection and histograms,
+    not on the slicing path.
     """
 
     @property
     def temperature(self) -> NDArray[numpy.float32]:
         """
-        Gas temperature, K; shape (N,).
+        Gas temperature; shape (N,), K.
 
-        T = (gamma - 1) * mu * m_p * u / k_B
-        where u is the specific internal energy in erg g^-1.
+        `T = (gamma - 1) * mu * m_p * u / k_B`
         """
-        raise NotImplementedError
+        u: NDArray[numpy.float32] = self.internal_energy  # type: ignore[attr-defined]
+        factor = float((_GAMMA - 1.0) * _MU * _M_PROTON_G / _K_BOLTZMANN_CGS)
+        return (factor * u).astype(numpy.float32)
 
     @property
     def thermal_pressure(self) -> NDArray[numpy.float32]:
         """
-        Thermal pressure, dyn cm^-2; shape (N,).
+        Thermal pressure; shape (N,), dyn cm^-2.
 
-        P = (gamma - 1) * rho * u
+        `P = (gamma - 1) * rho * u`
         """
-        raise NotImplementedError
+        rho: NDArray[numpy.float32] = self.density          # type: ignore[attr-defined]
+        u:   NDArray[numpy.float32] = self.internal_energy  # type: ignore[attr-defined]
+        return ((_GAMMA - 1.0) * rho * u).astype(numpy.float32)
 
 ## } MODULE
