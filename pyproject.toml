@@ -1,0 +1,73 @@
+##
+## === PACKAGE METADATA
+##
+
+[project]
+name = "ww-arepo-sims"
+version = "0.1.0"
+description = "python utility library for working with arepo simulations"
+readme = "README.md"
+authors = [
+  { name = "Neco Kriel", email = "necokriel@gmail.com" }
+]
+requires-python = ">=3.13"
+
+## runtime dependencies (installed automatically with the package)
+dependencies = [
+  "astropy>=6.0.0",
+  "jormi",
+  "numba>=0.60.0",
+  "numpy>=2.0.0",
+  "paicos",
+]
+
+[project.scripts]
+arepo-plot-galaxy-slices = "ww_arepo_sims._diagnostic_scripts.plot_galaxy_slices:main"
+
+[tool.uv.sources]
+jormi = { path = "../jormi", editable = true }
+
+[dependency-groups]
+dev = [
+    "basedpyright>=1.39.3",
+    "pytest>=9.0.2",
+]
+
+##
+## === BUILD SYSTEM
+##
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build]
+sources = ["src"]
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/ww_arepo_sims"]
+
+##
+## === TYPE CHECKER (basedpyright)
+##
+
+[tool.basedpyright]
+include = ["src"]
+extraPaths = ["src"]
+
+reportMissingImports = true
+reportMissingTypeStubs = false
+
+reportUnknownVariableType = "none"
+reportUnknownMemberType = "none"
+reportAny = "none"
+reportExplicitAny = "none"
+reportUnusedCallResult = "none"
+reportPrivateUsage = "none"
+reportUnusedClass = "none"
+reportMissingTypeArgument = "none"
+reportImplicitStringConcatenation = "none"
+reportImplicitOverride = "none"
+reportUnknownParameterType = "none"
+reportMissingParameterType = "none"
+reportUnknownArgumentType = "none"
