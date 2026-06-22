@@ -31,17 +31,17 @@ class HaloProperties:
 
     Fields
     ---
-    - `centre`:
+    - `position`:
         Subhalo centre of potential; shape (3,), kpc.
-    - `velocity`:
+    - `bulk_velocity`:
         Subhalo bulk velocity; shape (3,), km s^-1.
-    - `r200c`:
-        Radius enclosing 200 times the critical density; scalar, kpc.
+    - `virial_radius`:
+        Radius enclosing 200 times the critical density (R200c); scalar, kpc.
     """
 
-    centre:   NDArray[numpy.float32]
-    velocity: NDArray[numpy.float32]
-    r200c:    float
+    position: NDArray[numpy.float32]
+    bulk_velocity:   NDArray[numpy.float32]
+    virial_radius:   float
 
 ##
 ## === FUNCTIONS
@@ -72,24 +72,28 @@ def load_halo_properties(
     paicos_snapshot = snapshot._require_open()
     catalogue = paicos_snapshot.Cat
 
-    centre = (
+    position = (
         catalogue.Sub["SubhaloPos"][subhalo_index]
         .to_physical.to("kpc").value
         .astype(numpy.float32)
     )
-    velocity = (
+    bulk_velocity = (
         catalogue.Sub["SubhaloVel"][subhalo_index]
         .to_physical.to("km s^-1").value
         .astype(numpy.float32)
     )
-    r200c = float(
+    virial_radius = float(
         catalogue.Group["Group_R_Crit200"][group_index]
         .to_physical.to("kpc").value
     )
 
-    manage_log.log_note(text=f"galaxy centre: {centre} kpc.")
-    manage_log.log_note(text=f"R200c: {r200c:.1f} kpc.")
+    manage_log.log_note(text=f"galaxy centre: {position} kpc.")
+    manage_log.log_note(text=f"virial radius: {virial_radius:.1f} kpc.")
 
-    return HaloProperties(centre=centre, velocity=velocity, r200c=r200c)
+    return HaloProperties(
+        position = position,
+        bulk_velocity   = bulk_velocity,
+        virial_radius   = virial_radius,
+    )
 
 ## } MODULE

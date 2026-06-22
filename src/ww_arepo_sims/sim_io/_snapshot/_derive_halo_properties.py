@@ -124,7 +124,7 @@ class _DeriveHaloProperties:
         """
         Return the mass-weighted bulk velocity of gas within `inner_radius_fraction * R200c`.
 
-        Falls back to `halo_properties.velocity` if no cells are found in the inner region.
+        Falls back to `halo_properties.bulk_velocity` if no cells are found in the inner region.
 
         Parameters
         ---
@@ -150,7 +150,7 @@ class _DeriveHaloProperties:
             manage_log.log_hint(
                 text="no cells in inner halo; returning subhalo bulk velocity.",
             )
-            return halo_properties.velocity.copy()
+            return halo_properties.bulk_velocity.copy()
 
         velocities = inner_snapshot["0_Velocities"].to_physical.to("km s^-1").value
         bulk_velocity = numpy.average(velocities, axis=0, weights=masses)
