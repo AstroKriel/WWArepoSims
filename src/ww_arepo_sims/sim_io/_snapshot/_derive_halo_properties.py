@@ -7,6 +7,7 @@
 ## third-party
 import numpy
 import paicos
+from astropy import units as astropy_units
 from numpy.typing import NDArray
 
 ## personal (local)
@@ -77,7 +78,6 @@ class _DeriveHaloProperties:
             inner_radius,
         )
         inner_snapshot = paicos_snapshot.select(inner_indices, parttype=0)
-        from astropy import units as astropy_units
         density_msun_kpc3 = (
             inner_snapshot["0_Density"]
             .to_physical.to(astropy_units.M_sun / astropy_units.kpc ** 3)
