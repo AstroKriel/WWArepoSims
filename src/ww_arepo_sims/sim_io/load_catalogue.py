@@ -50,41 +50,41 @@ class HaloProperties:
 
 
 def load_halo_properties(
-    snap: "ArepoSnapshot",
+    snapshot: "ArepoSnapshot",
     *,
     subhalo_index: int = 0,
     group_index: int = 0,
 ) -> HaloProperties:
     """
-    Read centre, bulk velocity, and R200c from the Subfind catalogue attached to `snap`.
+    Read centre, bulk velocity, and R200c from the Subfind catalogue attached to `snapshot`.
 
-    Accesses `snap._snap.Cat`, which paicos populates automatically when the
-    catalogue file (`fof_subhalo_tab_NNN.hdf5`) is co-located with the snapshot.
+    Accesses `snapshot._paicos_snapshot.Cat`, which paicos populates automatically
+    when the catalogue file (`fof_subhalo_tab_NNN.hdf5`) is co-located with the snapshot.
 
     Parameters
     ---
-    - `snap`:
+    - `snapshot`:
         Open `ArepoSnapshot` instance.
     - `subhalo_index`:
         Row index into `SubhaloPos` and `SubhaloVel`; 0 selects the primary subhalo.
     - `group_index`:
         Row index into `Group_R_Crit200`; 0 selects the most massive group.
     """
-    paicos_snap = snap._require_open()
-    cat = paicos_snap.Cat
+    paicos_snapshot = snapshot._require_open()
+    catalogue = paicos_snapshot.Cat
 
     centre = (
-        cat.Sub["SubhaloPos"][subhalo_index]
+        catalogue.Sub["SubhaloPos"][subhalo_index]
         .to_physical.to("kpc").value
         .astype(numpy.float32)
     )
     velocity = (
-        cat.Sub["SubhaloVel"][subhalo_index]
+        catalogue.Sub["SubhaloVel"][subhalo_index]
         .to_physical.to("km s^-1").value
         .astype(numpy.float32)
     )
     r200c = float(
-        cat.Group["Group_R_Crit200"][group_index]
+        catalogue.Group["Group_R_Crit200"][group_index]
         .to_physical.to("kpc").value
     )
 

@@ -24,7 +24,11 @@ if TYPE_CHECKING:
 ## === CONSTANTS
 ##
 
-_GAMMA = 5.0 / 3.0
+_GAMMA                          = 5.0 / 3.0
+_MU                             = 0.6
+_M_PROTON_G                     = 1.6726219e-24
+_K_BOLTZMANN_CGS                = 1.380649e-16
+_TEMPERATURE_CONVERSION_FACTOR  = float((_GAMMA - 1.0) * _MU * _M_PROTON_G / _K_BOLTZMANN_CGS)
 
 ##
 ## === DATA STRUCTURES
@@ -41,7 +45,7 @@ class GalaxySlice:
     primitives in 2D rather than pre-registered in the paicos snapshot, so
     derivations run on O(npix^2) values rather than O(N_cells).
 
-    All arrays contain physical units (no astropy quantities).
+    All arrays contain physical units and no astropy quantities.
 
     Fields
     ---
@@ -55,27 +59,19 @@ class GalaxySlice:
         `(x_min, x_max, y_min, y_max)` of the field of view, physical kpc.
     """
 
-    snap_number:           int
-    is_face_on:            bool
-    extent_kpc:            NDArray[numpy.float64]    # (4,)
+    snapshot_number:         int
+    is_face_on:              bool
+    extent_kpc:              NDArray[numpy.float64]   # (4,)
     ## primitives
-    density:               NDArray[numpy.float32]    # (npix_y, npix_x), g cm^-3
-    internal_energy:       NDArray[numpy.float32]    # (npix_y, npix_x), erg g^-1
-    magnetic_field:        NDArray[numpy.float32]    # (npix_y, npix_x, 3), Gauss
-    velocity:              NDArray[numpy.float32]    # (npix_y, npix_x, 3), km s^-1
+    density:                 NDArray[numpy.float32]   # (npix_y, npix_x), g cm^-3
+    internal_energy:         NDArray[numpy.float32]   # (npix_y, npix_x), erg g^-1
+    magnetic_field:          NDArray[numpy.float32]   # (npix_y, npix_x, 3), Gauss
+    velocity:                NDArray[numpy.float32]   # (npix_y, npix_x, 3), km s^-1
     ## derived in 2D
-    temperature:           NDArray[numpy.float32]    # (npix_y, npix_x), K
-    thermal_pressure:      NDArray[numpy.float32]    # (npix_y, npix_x), dyn cm^-2
-    magnetic_energy_density: NDArray[numpy.float32]  # (npix_y, npix_x), erg cm^-3
-    plasma_beta:           NDArray[numpy.float32]    # (npix_y, npix_x), dimensionless
-
-##
-## === CONSTANTS FOR DERIVATIONS
-##
-
-_MU              = 0.6
-_M_PROTON_G      = 1.6726219e-24
-_K_BOLTZMANN_CGS = 1.380649e-16
+    temperature:             NDArray[numpy.float32]   # (npix_y, npix_x), K
+    thermal_pressure:        NDArray[numpy.float32]   # (npix_y, npix_x), dyn cm^-2
+    magnetic_energy_density: NDArray[numpy.float32]   # (npix_y, npix_x), erg cm^-3
+    plasma_beta:             NDArray[numpy.float32]   # (npix_y, npix_x), dimensionless
 
 ##
 ## === FUNCTIONS
@@ -83,9 +79,9 @@ _K_BOLTZMANN_CGS = 1.380649e-16
 
 
 def make_galaxy_slice(
-    snap: "ArepoSnapshot",
+    snapshot: "ArepoSnapshot",
     *,
-    halo: "HaloProperties",
+    halo_properties: "HaloProperties",
     is_face_on: bool = True,
     width_r200c: float = 0.5,
     aspect: float = 2.0,
@@ -100,12 +96,12 @@ def make_galaxy_slice(
 
     Parameters
     ---
-    - `snap`:
+    - `snapshot`:
         Open `ArepoSnapshot` instance.
-    - `halo`:
+    - `halo_properties`:
         Galaxy-frame reference from `load_catalogue.load_halo_properties`.
     - `is_face_on`:
-        `True` for face-on (normal along disc angular momentum); `False` for edge-on.
+        `True` for face-on (disc normal along angular momentum); `False` for edge-on.
     - `width_r200c`:
         Half-height of the field of view as a fraction of R200c.
     - `aspect`:
@@ -113,38 +109,44 @@ def make_galaxy_slice(
     - `npix`:
         Pixel resolution along the shorter (height) axis.
     """
-    paicos_snap = snap._require_open()  # type: ignore[attr-defined]
+    paicos_snapshot = snapshot._require_open()  # type: ignore[attr-defined]
 
     ##
     ## --- orientation and slicer
     ##
 
     manage_log.log_task(text="computing disc orientation")
-    orientation = snap.compute_disc_orientation(halo=halo, is_face_on=is_face_on)
+    orientation = snapshot.compute_disc_orientation(
+        halo_properties=halo_properties,
+        is_face_on=is_face_on,
+    )
 
     manage_log.log_task(text="building slicer")
-    ## read r200c in paicos units to stay in the comoving unit system
-    r200c_paicos = paicos_snap.Cat.Group["Group_R_Crit200"][0]
-    half_h = width_r200c * r200c_paicos
-    half_w = aspect * half_h
-    widths = numpy.array([float(half_w.value) * 2.0,
-                          float(half_h.value) * 2.0,
-                          0.0]) * half_h.uq
-    centre = paicos_snap.Cat.Sub["SubhaloPos"][0]
-    slicer = paicos.Slicer(paicos_snap, centre, widths, orientation, npix=npix)
+    ## read r200c in paicos comoving units to stay consistent with the coordinate system
+    r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+    half_height    = width_r200c * r200c_comoving
+    half_width     = aspect * half_height
+    widths = numpy.array([float(half_width.value)  * 2.0,
+                          float(half_height.value) * 2.0,
+                          0.0]) * half_height.uq
+    centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
+    slicer = paicos.Slicer(paicos_snapshot, centre_comoving, widths, orientation, npix=npix)
 
     ##
     ## --- slice primitives
     ##
 
     manage_log.log_task(text="slicing primitive fields")
-    rho_2d = slicer.slice_variable("0_Density").to_physical.to("g cm^-3").value
-    u_2d   = slicer.slice_variable("0_InternalEnergy").to_physical.to("erg g^-1").value
-    B_2d   = slicer.slice_variable("0_MagneticField").to_physical.to("gauss").value
-    ## velocity subtracted relative to halo bulk to show disc kinematics
-    v_paicos = slicer.slice_variable("0_Velocities").to_physical
-    vel_centre = paicos_snap.Cat.Sub["SubhaloVel"][0].to_physical.to("km s^-1").value
-    v_2d = v_paicos.to("km s^-1").value - vel_centre[numpy.newaxis, numpy.newaxis, :]
+    density_2d         = slicer.slice_variable("0_Density").to_physical.to("g cm^-3").value
+    internal_energy_2d = slicer.slice_variable("0_InternalEnergy").to_physical.to("erg g^-1").value
+    b_field_2d         = slicer.slice_variable("0_MagneticField").to_physical.to("gauss").value
+
+    ## subtract subhalo bulk velocity to show kinematics relative to the galaxy frame
+    velocity_centre = paicos_snapshot.Cat.Sub["SubhaloVel"][0].to_physical.to("km s^-1").value
+    velocity_2d     = (
+        slicer.slice_variable("0_Velocities").to_physical.to("km s^-1").value
+        - velocity_centre[numpy.newaxis, numpy.newaxis, :]
+    )
 
     extent_kpc = slicer.centered_extent.to("kpc").to_physical.value
 
@@ -152,26 +154,25 @@ def make_galaxy_slice(
     ## --- derive in 2D
     ##
 
-    T_factor = float((_GAMMA - 1.0) * _MU * _M_PROTON_G / _K_BOLTZMANN_CGS)
-    T_2d     = (T_factor * u_2d).astype(numpy.float32)
-    P_th_2d  = ((_GAMMA - 1.0) * rho_2d * u_2d).astype(numpy.float32)
-    B_sq_2d  = numpy.sum(B_2d ** 2, axis=-1)
-    P_mag_2d = (B_sq_2d / (8.0 * numpy.pi)).astype(numpy.float32)
+    temperature_2d        = (_TEMPERATURE_CONVERSION_FACTOR * internal_energy_2d).astype(numpy.float32)
+    thermal_pressure_2d   = ((_GAMMA - 1.0) * density_2d * internal_energy_2d).astype(numpy.float32)
+    b_magnitude_sq_2d     = numpy.sum(b_field_2d ** 2, axis=-1)
+    magnetic_pressure_2d  = (b_magnitude_sq_2d / (8.0 * numpy.pi)).astype(numpy.float32)
     with numpy.errstate(divide="ignore", invalid="ignore"):
-        beta_2d = (P_th_2d / P_mag_2d).astype(numpy.float32)
+        plasma_beta_2d = (thermal_pressure_2d / magnetic_pressure_2d).astype(numpy.float32)
 
     return GalaxySlice(
-        snap_number           = snap.snap_number,
-        is_face_on            = is_face_on,
-        extent_kpc            = extent_kpc.astype(numpy.float64),
-        density               = rho_2d.astype(numpy.float32),
-        internal_energy       = u_2d.astype(numpy.float32),
-        magnetic_field        = B_2d.astype(numpy.float32),
-        velocity              = v_2d.astype(numpy.float32),
-        temperature           = T_2d,
-        thermal_pressure      = P_th_2d,
-        magnetic_energy_density = P_mag_2d,
-        plasma_beta           = beta_2d,
+        snapshot_number          = snapshot.snapshot_number,
+        is_face_on               = is_face_on,
+        extent_kpc               = extent_kpc.astype(numpy.float64),
+        density                  = density_2d.astype(numpy.float32),
+        internal_energy          = internal_energy_2d.astype(numpy.float32),
+        magnetic_field           = b_field_2d.astype(numpy.float32),
+        velocity                 = velocity_2d.astype(numpy.float32),
+        temperature              = temperature_2d,
+        thermal_pressure         = thermal_pressure_2d,
+        magnetic_energy_density  = magnetic_pressure_2d,
+        plasma_beta              = plasma_beta_2d,
     )
 
 ## } MODULE

@@ -27,23 +27,23 @@ class _DeriveMHDFields:
         """
         Thermal-to-magnetic pressure ratio; shape (N,), dimensionless.
 
-        `beta = P_th / P_mag`. Cells with zero magnetic field return `inf`.
+        `beta = thermal_pressure / magnetic_pressure`. Returns `inf` where `|b| = 0`.
         """
-        P_th:  NDArray[numpy.float32] = self.thermal_pressure     # type: ignore[attr-defined]
-        P_mag: NDArray[numpy.float32] = self.magnetic_energy_density  # type: ignore[attr-defined]
+        thermal_pressure:     NDArray[numpy.float32] = self.thermal_pressure      # type: ignore[attr-defined]
+        magnetic_pressure:    NDArray[numpy.float32] = self.magnetic_energy_density  # type: ignore[attr-defined]
         with numpy.errstate(divide="ignore", invalid="ignore"):
-            return (P_th / P_mag).astype(numpy.float32)
+            return (thermal_pressure / magnetic_pressure).astype(numpy.float32)
 
     @property
     def alfven_speed(self) -> NDArray[numpy.float32]:
         """
-        Alfven speed `v_A = |B| / sqrt(4 pi rho)`; shape (N,), cm s^-1.
+        Alfven speed `v_A = |b| / sqrt(4 pi density)`; shape (N,), cm s^-1.
 
-        Cells with zero density return `inf`.
+        Returns `inf` where `density = 0`.
         """
-        B_mag: NDArray[numpy.float32] = self.magnetic_field_magnitude  # type: ignore[attr-defined]
-        rho:   NDArray[numpy.float32] = self.density                   # type: ignore[attr-defined]
+        b_magnitude: NDArray[numpy.float32] = self.magnetic_field_magnitude  # type: ignore[attr-defined]
+        density:     NDArray[numpy.float32] = self.density                   # type: ignore[attr-defined]
         with numpy.errstate(divide="ignore", invalid="ignore"):
-            return (B_mag / numpy.sqrt(4.0 * numpy.pi * rho)).astype(numpy.float32)
+            return (b_magnitude / numpy.sqrt(4.0 * numpy.pi * density)).astype(numpy.float32)
 
 ## } MODULE
