@@ -6,7 +6,6 @@
 
 ## stdlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 ## third-party
 import numpy
@@ -16,9 +15,9 @@ from numpy.typing import NDArray
 ## personal (local)
 from jormi.ww_io import manage_log
 
-if TYPE_CHECKING:
-    from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
-    from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
+## local
+from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
+from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
 
 ##
 ## === CONSTANTS
@@ -79,9 +78,9 @@ class GalaxySlice:
 
 
 def make_galaxy_slice(
-    snapshot: "ArepoSnapshot",
+    snapshot: ArepoSnapshot,
     *,
-    halo_properties: "HaloProperties",
+    halo_properties: HaloProperties,
     is_face_on: bool = True,
     width_r200c: float = 0.5,
     aspect: float = 2.0,

@@ -6,7 +6,6 @@
 
 ## stdlib
 from dataclasses import dataclass
-from typing import TYPE_CHECKING
 
 ## third-party
 import numpy
@@ -15,8 +14,8 @@ from numpy.typing import NDArray
 ## personal (local)
 from jormi.ww_io import manage_log
 
-if TYPE_CHECKING:
-    from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
+## local
+from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
 
 ##
 ## === DATA STRUCTURES
@@ -50,7 +49,7 @@ class HaloProperties:
 
 
 def load_halo_properties(
-    snapshot: "ArepoSnapshot",
+    snapshot: ArepoSnapshot,
     *,
     subhalo_index: int = 0,
     group_index: int = 0,
