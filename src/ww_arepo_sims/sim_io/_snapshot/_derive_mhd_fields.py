@@ -48,13 +48,13 @@ class _DeriveMHDFields:
 
         Returns `inf` where `density = 0`.
         """
-        b_magnitude = self.magnetic_field_magnitude  # pyright: ignore[reportAttributeAccessIssue]
+        magnetic_field_magnitude = self.magnetic_field_magnitude  # pyright: ignore[reportAttributeAccessIssue]
         density = self.density  # pyright: ignore[reportAttributeAccessIssue]
         with numpy.errstate(
                 divide="ignore",
                 invalid="ignore",
         ):
-            return (b_magnitude / numpy.sqrt(4.0 * numpy.pi * density)).astype(numpy.float32)
+            return (magnetic_field_magnitude / numpy.sqrt(4.0 * numpy.pi * density)).astype(numpy.float32)
 
 
 ## } MODULE

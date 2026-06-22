@@ -26,8 +26,8 @@ class _DeriveMagneticFields:
         self,
     ) -> NDArray[numpy.float32]:
         """Magnetic field magnitude `|b|`; shape (N,), Gauss."""
-        b_field = self.magnetic_field  # pyright: ignore[reportAttributeAccessIssue]
-        return numpy.linalg.norm(b_field, axis=1).astype(numpy.float32)
+        magnetic_field = self.magnetic_field  # pyright: ignore[reportAttributeAccessIssue]
+        return numpy.linalg.norm(magnetic_field, axis=1).astype(numpy.float32)
 
     @property
     def magnetic_energy_density(
@@ -38,8 +38,8 @@ class _DeriveMagneticFields:
 
         Equal to magnetic pressure in CGS.
         """
-        b_field = self.magnetic_field  # pyright: ignore[reportAttributeAccessIssue]
-        b_magnitude_sq = numpy.sum(b_field**2, axis=1)
+        magnetic_field = self.magnetic_field  # pyright: ignore[reportAttributeAccessIssue]
+        b_magnitude_sq = numpy.sum(magnetic_field**2, axis=1)
         return (b_magnitude_sq / (8.0 * numpy.pi)).astype(numpy.float32)
 
 
