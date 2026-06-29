@@ -34,57 +34,57 @@ class FieldEntry:
 AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
     "density":
     FieldEntry(
-        loader=GalaxySlicer.slice_density_sfield,
+        loader=GalaxySlicer.slice_density_sarray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"\rho",
     ),
     "internal_energy":
     FieldEntry(
-        loader=GalaxySlicer.slice_internal_energy_sfield,
+        loader=GalaxySlicer.slice_internal_energy_sarray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"u",
     ),
     "magnetic_field":
     FieldEntry(
-        loader=GalaxySlicer.slice_magnetic_vfield,
+        loader=GalaxySlicer.slice_magnetic_varray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"\vec{b}",
         is_vector=True,
     ),
     "velocity":
     FieldEntry(
-        loader=GalaxySlicer.slice_velocity_vfield,
+        loader=GalaxySlicer.slice_velocity_varray,
         cmap=_DIVERGING_CMAP,
         latex_label=r"\vec{v}",
         is_vector=True,
     ),
     "temperature":
     FieldEntry(
-        loader=GalaxySlicer.compute_temperature_sfield,
+        loader=GalaxySlicer.compute_temperature_sarray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"T",
     ),
     "thermal_pressure":
     FieldEntry(
-        loader=GalaxySlicer.compute_thermal_pressure_sfield,
+        loader=GalaxySlicer.compute_thermal_pressure_sarray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"p_\mathrm{th}",
     ),
     "magnetic_field_magnitude":
     FieldEntry(
-        loader=GalaxySlicer.compute_magnetic_field_magnitude_sfield,
+        loader=GalaxySlicer.compute_magnetic_field_magnitude_sarray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"|\vec{b}|",
     ),
     "magnetic_energy_density":
     FieldEntry(
-        loader=GalaxySlicer.compute_magnetic_energy_density_sfield,
+        loader=GalaxySlicer.compute_magnetic_energy_density_sarray,
         cmap=_SEQUENTIAL_CMAP,
         latex_label=r"E_\mathrm{mag}",
     ),
     "plasma_beta":
     FieldEntry(
-        loader=GalaxySlicer.compute_plasma_beta_sfield,
+        loader=GalaxySlicer.compute_plasma_beta_sarray,
         cmap=_DIVERGING_CMAP,
         latex_label=r"\beta",
     ),
