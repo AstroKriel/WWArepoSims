@@ -47,8 +47,8 @@ class ArepoSnapshot(
     ---
     ```python
     with ArepoSnapshot(data_directory, snapshot_number) as snapshot:
-        density_sfield     = snapshot.density_sfield      # (N,) float32, g cm^-3
-        temperature_sfield = snapshot.temperature_sfield  # (N,) float32, K
+        density_sarray     = snapshot.density_sarray      # (N,) float32, g cm^-3
+        temperature_sarray = snapshot.temperature_sarray  # (N,) float32, K
     ```
     """
 
@@ -129,7 +129,7 @@ class ArepoSnapshot(
     ##
 
     @property
-    def position_vfield(
+    def position_varray(
         self,
     ) -> NDArray[numpy.float32]:
         """Cell centroids in physical coordinates; shape (N, 3), kpc."""
@@ -137,7 +137,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Coordinates"].to_physical.to("kpc").value.astype(numpy.float32)
 
     @property
-    def velocity_vfield(
+    def velocity_varray(
         self,
     ) -> NDArray[numpy.float32]:
         """Cell velocities in the simulation frame; shape (N, 3), km s^-1."""
@@ -145,7 +145,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Velocities"].to_physical.to("km s^-1").value.astype(numpy.float32)
 
     @property
-    def mass_sfield(
+    def mass_sarray(
         self,
     ) -> NDArray[numpy.float32]:
         """Cell masses; shape (N,), M_sun."""
@@ -153,7 +153,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Masses"].to_physical.to("M_sun").value.astype(numpy.float32)
 
     @property
-    def density_sfield(
+    def density_sarray(
         self,
     ) -> NDArray[numpy.float32]:
         """Gas density; shape (N,), g cm^-3."""
@@ -161,7 +161,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_Density"].to_physical.to("g cm^-3").value.astype(numpy.float32)
 
     @property
-    def internal_energy_sfield(
+    def internal_energy_sarray(
         self,
     ) -> NDArray[numpy.float32]:
         """Specific internal energy; shape (N,), erg g^-1."""
@@ -169,7 +169,7 @@ class ArepoSnapshot(
         return paicos_snapshot["0_InternalEnergy"].to_physical.to("erg g^-1").value.astype(numpy.float32)
 
     @property
-    def magnetic_vfield(
+    def magnetic_varray(
         self,
     ) -> NDArray[numpy.float32]:
         """Magnetic field vector; shape (N, 3), Gauss."""
