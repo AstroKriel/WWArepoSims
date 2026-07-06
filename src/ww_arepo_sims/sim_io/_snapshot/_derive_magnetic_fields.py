@@ -39,7 +39,7 @@ class _DeriveMagneticFields:
         Equal to magnetic pressure in CGS.
         """
         magnetic_varray = self.magnetic_varray  # pyright: ignore[reportAttributeAccessIssue]
-        b_magnitude_sq = numpy.sum(magnetic_varray**2, axis=1)
-        return (b_magnitude_sq / (8.0 * numpy.pi)).astype(numpy.float32)
+        magnetic_field_magnitude_squared = numpy.sum(magnetic_varray**2, axis=1)
+        return (magnetic_field_magnitude_squared / (8.0 * numpy.pi)).astype(numpy.float32)
 
 ## } MODULE
