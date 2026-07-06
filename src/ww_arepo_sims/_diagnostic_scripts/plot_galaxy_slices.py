@@ -12,10 +12,10 @@ from typing import final
 
 ## third-party
 import numpy
-from numpy.typing import NDArray
 
 ## personal (local)
 from jormi.ww_arrays import compute_array_stats
+from jormi.ww_fields.fields_2d import field_models
 from jormi.ww_io import manage_log
 from jormi.ww_plots import (
     add_color,
@@ -47,9 +47,9 @@ _EDGE_ON = "edge-on"
 
 @dataclass(frozen=True)
 class _SlicePanel:
-    """One rendered panel: loaded field data paired with the slicer that produced it."""
+    """One rendered panel: a typed scalar field paired with the slicer that produced it."""
 
-    data_2d: NDArray[numpy.float32]
+    sfield_2d: field_models.ScalarField_2D
     slicer: make_slice.GalaxySlicer
 
 
@@ -58,24 +58,13 @@ class _SlicePanel:
 ##
 
 
-def _axis_bounds(
-    slicer: make_slice.GalaxySlicer,
-) -> tuple[tuple[float, float], tuple[float, float]]:
-    """Convert `slicer.extent_kpc` to `((xmin, xmax), (ymin, ymax))` for `plot_2d_array`."""
-    extent = slicer.extent_kpc
-    return ((float(extent[0]), float(extent[1])), (float(extent[2]), float(extent[3])))
-
-
-def _load_2d(
+def _load_2d_sfield(
     slicer: make_slice.GalaxySlicer,
     field_name: str,
-) -> NDArray[numpy.float32]:
-    """Call the registry loader; reduce vector fields to magnitude."""
+) -> field_models.ScalarField_2D:
+    """Call the registry loader for `field_name`."""
     field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
-    raw = field_meta.loader(slicer)
-    if field_meta.is_vector:
-        return numpy.linalg.norm(raw, axis=-1).astype(numpy.float32)
-    return raw
+    return field_meta.loader(slicer)
 
 
 ##
@@ -87,22 +76,23 @@ def _plot_panel(
     *,
     ax: manage_plots.PlotAxis,
     panel: _SlicePanel,
-    latex_label: str,
     cmap_name: str,
     apply_log10: bool,
 ) -> None:
-    data = panel.data_2d
+    data = field_models.extract_2d_sarray(panel.sfield_2d)
+    latex_label = panel.sfield_2d.latex_label
     if apply_log10:
         data = compute_array_stats.compute_safe_log10(numpy.abs(data)).astype(numpy.float32)
         cbar_label = rf"$\log_{{10}}({latex_label})$"
     else:
         cbar_label = f"${latex_label}$"
+    y_bounds, x_bounds = panel.sfield_2d.udomain.domain_bounds
     plot_data.plot_2d_array(
         ax=ax,
         array_2d=data,
         data_format="ij",
         axis_aspect_ratio="equal",
-        axis_bounds=_axis_bounds(panel.slicer),
+        axis_bounds=(x_bounds, y_bounds),
         palette_config=add_color.SequentialConfig(palette_name=cmap_name),
         add_cbar=True,
         cbar_label=cbar_label,
@@ -141,7 +131,6 @@ def _render_field(
         _plot_panel(
             ax=axs_grid[0][col_index],
             panel=panel,
-            latex_label=field_meta.latex_label,
             cmap_name=field_meta.cmap,
             apply_log10=apply_log10,
         )
@@ -230,7 +219,7 @@ class ScriptInterface:
             for field_name in self._fields:
                 panels = [
                     _SlicePanel(
-                        data_2d=_load_2d(slicer, field_name),
+                        sfield_2d=_load_2d_sfield(slicer, field_name),
                         slicer=slicer,
                     )
                     for slicer in slicers.values()
