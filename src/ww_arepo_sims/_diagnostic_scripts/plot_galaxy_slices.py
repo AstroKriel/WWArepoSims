@@ -15,26 +15,23 @@ import numpy
 from numpy.typing import NDArray
 
 ## personal (local)
+from jormi.ww_arrays import compute_array_stats
 from jormi.ww_io import manage_log
 from jormi.ww_plots import (
     add_color,
     annotate_axis,
     manage_plots,
     plot_data,
+    style_plots,
 )
 
 ## local
-from ww_arepo_sims._script_tools.slice_field_registry import (
-    AREPO_FIELD_LOOKUP,
-    validate_fields,
-)
-from ww_arepo_sims.sim_io.find_snapshots import get_snapshot_numbers
-from ww_arepo_sims.sim_io.load_catalogue import load_halo_properties
-from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
-from ww_arepo_sims.sim_io.make_slice import (
-    GalaxySlicer,
-    make_galaxy_slicer,
-)
+from ww_arepo_sims._script_tools import cli
+from ww_arepo_sims._script_tools import slice_field_registry
+from ww_arepo_sims.sim_io import find_snapshots
+from ww_arepo_sims.sim_io import load_catalogue
+from ww_arepo_sims.sim_io import load_snapshot
+from ww_arepo_sims.sim_io import make_slice
 
 ##
 ## === CONSTANTS
@@ -53,7 +50,7 @@ class _SlicePanel:
     """One rendered panel: loaded field data paired with the slicer that produced it."""
 
     data_2d: NDArray[numpy.float32]
-    slicer: GalaxySlicer
+    slicer: make_slice.GalaxySlicer
 
 
 ##
@@ -62,7 +59,7 @@ class _SlicePanel:
 
 
 def _axis_bounds(
-    slicer: GalaxySlicer,
+    slicer: make_slice.GalaxySlicer,
 ) -> tuple[tuple[float, float], tuple[float, float]]:
     """Convert `slicer.extent_kpc` to `((xmin, xmax), (ymin, ymax))` for `plot_2d_array`."""
     extent = slicer.extent_kpc
@@ -70,11 +67,11 @@ def _axis_bounds(
 
 
 def _load_2d(
-    slicer: GalaxySlicer,
+    slicer: make_slice.GalaxySlicer,
     field_name: str,
 ) -> NDArray[numpy.float32]:
     """Call the registry loader; reduce vector fields to magnitude."""
-    field_meta = AREPO_FIELD_LOOKUP[field_name]
+    field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
     raw = field_meta.loader(slicer)
     if field_meta.is_vector:
         return numpy.linalg.norm(raw, axis=-1).astype(numpy.float32)
@@ -96,7 +93,7 @@ def _plot_panel(
 ) -> None:
     data = panel.data_2d
     if apply_log10:
-        data = numpy.log10(numpy.abs(data) + 1e-30).astype(numpy.float32)
+        data = compute_array_stats.compute_safe_log10(numpy.abs(data)).astype(numpy.float32)
         cbar_label = rf"$\log_{{10}}({latex_label})$"
     else:
         cbar_label = f"${latex_label}$"
@@ -116,8 +113,8 @@ def _plot_panel(
     orientation_label = _FACE_ON if panel.slicer.is_face_on else _EDGE_ON
     annotate_axis.add_text(
         ax=ax,
-        x_pos=0.04,
-        y_pos=0.96,
+        x_pos=0.035,
+        y_pos=0.925,
         x_alignment="left",
         y_alignment="top",
         label=orientation_label,
@@ -134,7 +131,7 @@ def _render_field(
     apply_log10: bool,
     out_dir: Path,
 ) -> None:
-    field_meta = AREPO_FIELD_LOOKUP[field_name]
+    field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
     fig, axs_grid = manage_plots.create_figure_grid(
         num_rows=1,
         num_cols=len(panels),
@@ -148,7 +145,9 @@ def _render_field(
             cmap_name=field_meta.cmap,
             apply_log10=apply_log10,
         )
-    orientation_part = "-".join(_FACE_ON if p.slicer.is_face_on else _EDGE_ON for p in panels)
+    orientation_part = "-".join(
+        _FACE_ON if _panel.slicer.is_face_on else _EDGE_ON for _panel in panels
+    )
     log_prefix = "log10_" if apply_log10 else ""
     fig_name = f"{log_prefix}{field_name}-{orientation_part}-snap{snapshot_number:03d}.png"
     manage_plots.save_figure(fig=fig, fig_path=out_dir / fig_name)
@@ -187,33 +186,33 @@ class ScriptInterface:
         if snapshot_numbers is not None:
             self._snapshot_numbers = snapshot_numbers
         else:
-            self._snapshot_numbers = get_snapshot_numbers(
+            self._snapshot_numbers = find_snapshots.get_snapshot_numbers(
                 data_directory=self._data_directory,
                 basename=self._basename,
             )
         if fields is not None:
-            validate_fields(fields)
+            slice_field_registry.validate_fields(fields)
             self._fields = fields
         else:
-            self._fields = list(AREPO_FIELD_LOOKUP.keys())
+            self._fields = list(slice_field_registry.AREPO_FIELD_LOOKUP.keys())
 
     def _process_snapshot(
         self,
         snapshot_number: int,
     ) -> None:
         manage_log.log_task(text=f"snapshot {snapshot_number:03d}")
-        with ArepoSnapshot(
+        with load_snapshot.ArepoSnapshot(
             self._data_directory,
             snapshot_number,
             basename=self._basename,
         ) as snapshot:
-            halo_properties = load_halo_properties(
+            halo_properties = load_catalogue.load_halo_properties(
                 snapshot,
                 subhalo_index=self._halo_index,
             )
-            slicers: dict[str, GalaxySlicer] = {}
+            slicers: dict[str, make_slice.GalaxySlicer] = {}
             if _FACE_ON in self._orientations:
-                slicers[_FACE_ON] = make_galaxy_slicer(
+                slicers[_FACE_ON] = make_slice.make_galaxy_slicer(
                     snapshot,
                     halo_properties=halo_properties,
                     is_face_on=True,
@@ -221,7 +220,7 @@ class ScriptInterface:
                     width_r200c=self._width_r200c,
                 )
             if _EDGE_ON in self._orientations:
-                slicers[_EDGE_ON] = make_galaxy_slicer(
+                slicers[_EDGE_ON] = make_slice.make_galaxy_slicer(
                     snapshot,
                     halo_properties=halo_properties,
                     is_face_on=False,
@@ -258,47 +257,9 @@ class ScriptInterface:
 
 
 def _parse_args() -> argparse.Namespace:
-    valid_fields = sorted(AREPO_FIELD_LOOKUP.keys())
     parser = argparse.ArgumentParser(
         description="Plot face-on and/or edge-on MHD slices of an Arepo galaxy snapshot.",
-    )
-    parser.add_argument(
-        "data_dir",
-        type=Path,
-        help="directory containing snapshot HDF5 files",
-    )
-    parser.add_argument(
-        "--out-dir",
-        type=Path,
-        default=None,
-        help="output directory for figures (default: data_dir)",
-    )
-    parser.add_argument(
-        "--snapshots",
-        type=int,
-        nargs="+",
-        default=None,
-        metavar="N",
-        help="snapshot numbers to process (default: all found in data_dir)",
-    )
-    parser.add_argument(
-        "--fields",
-        "-f",
-        nargs="+",
-        default=None,
-        metavar="FIELD",
-        help=f"fields to plot (default: all); choices: {valid_fields}",
-    )
-    parser.add_argument(
-        "--basename",
-        default="snapshot",
-        help="paicos snapshot basename (default: snapshot)",
-    )
-    parser.add_argument(
-        "--halo-index",
-        type=int,
-        default=0,
-        help="Subfind subhalo index (default: 0)",
+        parents=[cli.base_parser()],
     )
     parser.add_argument(
         "--orientation",
@@ -334,13 +295,14 @@ def _parse_args() -> argparse.Namespace:
 
 def main() -> None:
     manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
+    style_plots.set_theme()
     args = _parse_args()
     if args.orientation == "both":
         orientations = (_FACE_ON, _EDGE_ON)
     else:
         orientations = (args.orientation,)
     ScriptInterface(
-        data_directory=args.data_dir,
+        data_directory=args.input_dir,
         snapshot_numbers=args.snapshots,
         fields=args.fields,
         basename=args.basename,

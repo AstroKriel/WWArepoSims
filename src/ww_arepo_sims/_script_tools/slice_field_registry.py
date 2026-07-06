@@ -48,14 +48,14 @@ AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
     FieldEntry(
         loader=GalaxySlicer.slice_magnetic_varray,
         cmap=_SEQUENTIAL_CMAP,
-        latex_label=r"\vec{b}",
+        latex_label=r"|\vec{b}|",
         is_vector=True,
     ),
     "velocity":
     FieldEntry(
         loader=GalaxySlicer.slice_velocity_varray,
         cmap=_DIVERGING_CMAP,
-        latex_label=r"\vec{v}",
+        latex_label=r"|\vec{v}|",
         is_vector=True,
     ),
     "temperature":
