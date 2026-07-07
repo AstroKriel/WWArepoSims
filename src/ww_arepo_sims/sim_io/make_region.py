@@ -4,11 +4,16 @@
 ## === DEPENDENCIES
 ##
 
+## stdlib
+from typing import Any
+
 ## third-party
 import numpy
 import paicos
+from numpy.typing import NDArray
 
 ## personal (local)
+from jormi.ww_arrays.farrays_3d_unstructured import gradient_operators
 from jormi.ww_fields import _domain_models
 from jormi.ww_fields.fields_unstructured import field_models
 from jormi.ww_io import manage_log
@@ -49,6 +54,7 @@ class GalaxyRegion:
         self._domain: _domain_models.PointCloudDomain | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_PointCloud] = {}
         self._vfield_cache: dict[str, field_models.VectorField_PointCloud] = {}
+        self._r2tarray_cache: dict[str, NDArray[Any]] = {}
 
     @property
     def snapshot_number(
@@ -61,6 +67,13 @@ class GalaxyRegion:
         self,
     ) -> int:
         return len(self._selected["0_Masses"])
+
+    @property
+    def pointcloud_domain(
+        self,
+    ) -> _domain_models.PointCloudDomain:
+        """The region's `PointCloudDomain`; positions and KDTree needed to slice a custom per-cell array."""
+        return self._get_pointcloud_domain()
 
     ##
     ## --- domain
@@ -140,6 +153,34 @@ class GalaxyRegion:
                 latex_label=r"\vec{b}",
             )
         return self._vfield_cache["magnetic_field"]
+
+    ##
+    ## --- derived
+    ##
+
+    def compute_velocity_gradient_r2tarray(
+        self,
+        *,
+        k_neighbors: int = 20,
+    ) -> NDArray[Any]:
+        """
+        Velocity gradient tensor `d_i v_j`; shape (num_cells, 3, 3), km s^-1 kpc^-1.
+
+        Reconstructed via `compute_gradient_wls` on the global simulation frame (not
+        rotated into the disc frame); a raw array, not a typed field, since jormi has no
+        rank-2 tensor field type yet and this is an intermediate consumed by contractions
+        (divergence, stretching term), not a quantity that needs its own persistent identity.
+        """
+        if "velocity" not in self._r2tarray_cache:
+            velocity_vfield = self.slice_velocity_vfield()
+            varray_pointcloud = field_models.extract_pointcloud_varray(velocity_vfield)
+            domain = self._get_pointcloud_domain()
+            self._r2tarray_cache["velocity"] = gradient_operators.compute_gradient_wls(
+                positions=domain.positions,
+                values=varray_pointcloud.T,
+                k_neighbors=k_neighbors,
+            )
+        return self._r2tarray_cache["velocity"]
 
 
 ##

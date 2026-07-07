@@ -27,6 +27,7 @@ _DIVERGING_CMAP = "cmr.iceburn"
 class FieldEntry:
     loader: Callable
     cmap: str
+    needs_region: bool = False
 
 
 AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
@@ -74,6 +75,18 @@ AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
     FieldEntry(
         loader=GalaxySlicer.compute_plasma_beta_sfield,
         cmap=_DIVERGING_CMAP,
+    ),
+    "velocity_divergence":
+    FieldEntry(
+        loader=GalaxySlicer.compute_velocity_divergence_sfield,
+        cmap=_DIVERGING_CMAP,
+        needs_region=True,
+    ),
+    "stretching_term":
+    FieldEntry(
+        loader=GalaxySlicer.compute_stretching_term_sfield,
+        cmap=_DIVERGING_CMAP,
+        needs_region=True,
     ),
 }
 

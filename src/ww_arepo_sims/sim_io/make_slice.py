@@ -23,6 +23,7 @@ from jormi.ww_io import manage_log
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
 from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
+from ww_arepo_sims.sim_io.make_region import GalaxyRegion
 
 ##
 ## === CONSTANTS
@@ -68,6 +69,7 @@ class GalaxySlicer:
         self._udomain_2d: domain_models.UniformDomain_2D | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_2D] = {}
         self._sliced_vfield_cache: dict[str, field_models.SlicedVectorFields_2D] = {}
+        self._rotated_velocity_gradient_r2tarray: NDArray[numpy.float32] | None = None
 
     @property
     def snapshot_number(
@@ -116,6 +118,72 @@ class GalaxySlicer:
                 ),
             )
         return self._udomain_2d
+
+    ##
+    ## --- point-cloud slicing
+    ##
+
+    def _compute_pixel_positions_kpc(
+        self,
+    ) -> NDArray[numpy.float64]:
+        """
+        Global-frame 3D position of each pixel centre; shape (npix_height, npix_width, 3), kpc.
+
+        Mirrors paicos's own pixel-centre convention (`extent[0] + (i + 0.5) * width / npix`)
+        so a custom nearest-cell slice lines up exactly with every paicos-native sliced field.
+        `extent_kpc` is already centred (an offset from `center`, not an absolute position), so
+        each offset is placed directly along the slice's own in-plane basis vectors.
+        """
+        npix_height = self._slicer.npix_height
+        npix_width = self._slicer.npix_width
+        x_min, x_max, y_min, y_max = self._extent_kpc
+        x_offsets = x_min + (numpy.arange(npix_width) + 0.5) * (x_max - x_min) / npix_width
+        y_offsets = y_min + (numpy.arange(npix_height) + 0.5) * (y_max - y_min) / npix_height
+        grid_x, grid_y = numpy.meshgrid(x_offsets, y_offsets)
+        center_kpc = self._slicer.center.to_physical.to("kpc").value
+        orientation = self._slicer.orientation
+        perp_vector1 = orientation.cartesian_unit_vectors["x"]
+        perp_vector2 = orientation.cartesian_unit_vectors["y"]
+        return (
+            center_kpc[numpy.newaxis, numpy.newaxis, :] +
+            grid_x[..., numpy.newaxis] * perp_vector1[numpy.newaxis, numpy.newaxis, :] +
+            grid_y[..., numpy.newaxis] * perp_vector2[numpy.newaxis, numpy.newaxis, :]
+        )
+
+    def slice_pointcloud_sarray(
+        self,
+        *,
+        region: GalaxyRegion,
+        sarray_pointcloud: NDArray[Any],
+    ) -> NDArray[numpy.float32]:
+        """
+        Nearest-cell-sample a per-cell scalar array from `region` onto this slice's pixel grid.
+
+        `sarray_pointcloud` must be indexed the same way as `region.pointcloud_domain.positions`.
+        Unlike paicos-native fields, `region`'s cell selection is independent of this slicer's own
+        (much narrower) selection, so this queries `region`'s own KDTree directly rather than
+        reusing paicos's internal nearest-cell index.
+        """
+        pixel_positions_kpc = self._compute_pixel_positions_kpc()
+        npix_height, npix_width, _ = pixel_positions_kpc.shape
+        _, nearest_indices = region.pointcloud_domain.kdtree.query(
+            pixel_positions_kpc.reshape(-1, 3),
+        )
+        return sarray_pointcloud[nearest_indices].reshape(npix_height, npix_width).astype(numpy.float32)
+
+    def slice_pointcloud_r2tarray(
+        self,
+        *,
+        region: GalaxyRegion,
+        r2tarray_pointcloud: NDArray[Any],
+    ) -> NDArray[numpy.float32]:
+        """Nearest-cell-sample a per-cell rank-2 tensor array from `region`; shape (npix_height, npix_width, 3, 3)."""
+        pixel_positions_kpc = self._compute_pixel_positions_kpc()
+        npix_height, npix_width, _ = pixel_positions_kpc.shape
+        _, nearest_indices = region.pointcloud_domain.kdtree.query(
+            pixel_positions_kpc.reshape(-1, 3),
+        )
+        return r2tarray_pointcloud[nearest_indices].reshape(npix_height, npix_width, 3, 3).astype(numpy.float32)
 
     ##
     ## --- rotation
@@ -306,6 +374,98 @@ class GalaxySlicer:
             udomain_2d=thermal_pressure_sfield.udomain,
             field_name="plasma_beta",
             latex_label=r"\beta",
+        )
+
+    ##
+    ## --- dynamo diagnostics (need a `GalaxyRegion` for the cell-level velocity gradient)
+    ##
+
+    def _compute_rotated_velocity_gradient_r2tarray(
+        self,
+        *,
+        region: GalaxyRegion,
+        k_neighbors: int = 20,
+    ) -> NDArray[numpy.float32]:
+        """
+        Velocity gradient tensor `d_i v_j`, sliced onto this plane and rotated into the disc
+        frame; shape (npix_height, npix_width, 3, 3), km s^-1 kpc^-1.
+
+        A rank-2 tensor rotates as `R @ T @ R^T`, not a single application of the rotation
+        matrix like a vector; verified rotation-invariant in its trace (divergence) to
+        float32 precision during development.
+        """
+        if self._rotated_velocity_gradient_r2tarray is None:
+            gradient_r2tarray = region.compute_velocity_gradient_r2tarray(k_neighbors=k_neighbors)
+            sliced_gradient = self.slice_pointcloud_r2tarray(
+                region=region,
+                r2tarray_pointcloud=gradient_r2tarray,
+            )
+            inverse_rotation_matrix = numpy.asarray(self._slicer.orientation.inverse_rotation_matrix)
+            self._rotated_velocity_gradient_r2tarray = numpy.einsum(
+                "ij,yxjk,lk->yxil",
+                inverse_rotation_matrix,
+                sliced_gradient,
+                inverse_rotation_matrix,
+            ).astype(numpy.float32)
+        rotated_velocity_gradient_r2tarray = self._rotated_velocity_gradient_r2tarray
+        assert rotated_velocity_gradient_r2tarray is not None
+        return rotated_velocity_gradient_r2tarray
+
+    def compute_velocity_divergence_sfield(
+        self,
+        *,
+        region: GalaxyRegion,
+        k_neighbors: int = 20,
+    ) -> field_models.ScalarField_2D:
+        """Velocity divergence `d_i v_i`, from a WLS-reconstructed gradient on `region`'s cells; km s^-1 kpc^-1."""
+        rotated_gradient = self._compute_rotated_velocity_gradient_r2tarray(
+            region=region,
+            k_neighbors=k_neighbors,
+        )
+        sarray_2d = numpy.einsum("yxii->yx", rotated_gradient).astype(numpy.float32)
+        return field_models.ScalarField_2D.from_2d_sarray(
+            sarray_2d=sarray_2d,
+            udomain_2d=self._get_udomain_2d(resolution=sarray_2d.shape),
+            field_name="velocity_divergence",
+            latex_label=r"\nabla\cdot\vec{v}",
+        )
+
+    def compute_stretching_term_sfield(
+        self,
+        *,
+        region: GalaxyRegion,
+        k_neighbors: int = 20,
+    ) -> field_models.ScalarField_2D:
+        """Dynamo stretching term `t_i t_j d_i v_j` (`t` = unit magnetic field vector); km s^-1 kpc^-1."""
+        rotated_gradient = self._compute_rotated_velocity_gradient_r2tarray(
+            region=region,
+            k_neighbors=k_neighbors,
+        )
+        b_sliced = self._slice_magnetic_field_sliced_vfield()
+        b_inplane = field_models.extract_2d_varray(b_sliced.inplane_vfield_2d)
+        b_outofplane = field_models.extract_2d_sarray(b_sliced.outofplane_sfield_2d)
+        b_full = numpy.moveaxis(
+            numpy.concatenate([b_inplane, b_outofplane[numpy.newaxis, :, :]], axis=0),
+            0,
+            -1,
+        )
+        b_magnitude = numpy.linalg.norm(b_full, axis=-1)
+        with numpy.errstate(
+                divide="ignore",
+                invalid="ignore",
+        ):
+            unit_b = b_full / b_magnitude[..., numpy.newaxis]
+        sarray_2d = numpy.einsum(
+            "yxi,yxj,yxij->yx",
+            unit_b,
+            unit_b,
+            rotated_gradient,
+        ).astype(numpy.float32)
+        return field_models.ScalarField_2D.from_2d_sarray(
+            sarray_2d=sarray_2d,
+            udomain_2d=self._get_udomain_2d(resolution=sarray_2d.shape),
+            field_name="stretching_term",
+            latex_label=r"t_i t_j \partial_i v_j",
         )
 
 

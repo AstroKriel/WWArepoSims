@@ -31,6 +31,7 @@ from ww_arepo_sims._script_tools import slice_field_registry
 from ww_arepo_sims.sim_io import find_snapshots
 from ww_arepo_sims.sim_io import load_catalogue
 from ww_arepo_sims.sim_io import load_snapshot
+from ww_arepo_sims.sim_io import make_region
 from ww_arepo_sims.sim_io import make_slice
 
 ##
@@ -39,6 +40,11 @@ from ww_arepo_sims.sim_io import make_slice
 
 _FACE_ON = "face-on"
 _EDGE_ON = "edge-on"
+
+## `GalaxyRegion`'s selection radius must exceed the slicer's field of view (half-width up to
+## `aspect * width_r200c`, `aspect=2.0` in `make_galaxy_slicer`) plus margin for WLS neighbours
+## near the boundary; see `make_region.make_galaxy_region`'s docstring.
+_REGION_RADIUS_MARGIN = 3.0
 
 ##
 ## === DATA CLASSES
@@ -61,9 +67,14 @@ class _SlicePanel:
 def _load_2d_sfield(
     slicer: make_slice.GalaxySlicer,
     field_name: str,
+    *,
+    region: make_region.GalaxyRegion | None,
 ) -> field_models.ScalarField_2D:
     """Call the registry loader for `field_name`."""
     field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
+    if field_meta.needs_region:
+        assert region is not None
+        return field_meta.loader(slicer, region=region)
     return field_meta.loader(slicer)
 
 
@@ -199,6 +210,13 @@ class ScriptInterface:
                 snapshot,
                 subhalo_index=self._halo_index,
             )
+            region: make_region.GalaxyRegion | None = None
+            if any(slice_field_registry.AREPO_FIELD_LOOKUP[name].needs_region for name in self._fields):
+                region = make_region.make_galaxy_region(
+                    snapshot,
+                    halo_properties=halo_properties,
+                    radius_r200c=self._width_r200c * _REGION_RADIUS_MARGIN,
+                )
             slicers: dict[str, make_slice.GalaxySlicer] = {}
             if _FACE_ON in self._orientations:
                 slicers[_FACE_ON] = make_slice.make_galaxy_slicer(
@@ -219,7 +237,7 @@ class ScriptInterface:
             for field_name in self._fields:
                 panels = [
                     _SlicePanel(
-                        sfield_2d=_load_2d_sfield(slicer, field_name),
+                        sfield_2d=_load_2d_sfield(slicer, field_name, region=region),
                         slicer=slicer,
                     )
                     for slicer in slicers.values()
