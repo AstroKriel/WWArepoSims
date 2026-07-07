@@ -28,6 +28,10 @@ class FieldEntry:
     loader: Callable
     cmap: str
     needs_region: bool = False
+    ## if set, clip the colorbar to [-p, p] where p is this percentile of |data|, symmetric
+    ## about zero; guards against a handful of outlier pixels (e.g. an ill-conditioned WLS
+    ## gradient cell) swamping the linear scale and hiding the rest of the field
+    cbar_percentile: float | None = None
 
 
 AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
@@ -81,12 +85,14 @@ AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
         loader=GalaxySlicer.compute_velocity_divergence_sfield,
         cmap=_DIVERGING_CMAP,
         needs_region=True,
+        cbar_percentile=99.0,
     ),
     "stretching_term":
     FieldEntry(
         loader=GalaxySlicer.compute_stretching_term_sfield,
         cmap=_DIVERGING_CMAP,
         needs_region=True,
+        cbar_percentile=99.0,
     ),
 }
 
