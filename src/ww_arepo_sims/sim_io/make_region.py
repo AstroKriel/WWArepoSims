@@ -170,15 +170,28 @@ class GalaxyRegion:
         rotated into the disc frame); a raw array, not a typed field, since jormi has no
         rank-2 tensor field type yet and this is an intermediate consumed by contractions
         (divergence, stretching term), not a quantity that needs its own persistent identity.
+
+        `min_distances` guards `compute_gradient_wls` against a near-(but not exactly)
+        coincident neighbour pair, which can still make its inverse-distance-squared
+        weighting explode. A Voronoi cell's nearest neighbour sits at roughly 0.2-0.9x its
+        own size (`volumes ** (1/3)`) as a matter of ordinary mesh geometry (checked on real
+        data), so a floor at the full cell size would engage on essentially every cell and
+        distort normal short-range gradients rather than guarding a rare pathology; 1% of
+        the cell size only catches genuinely degenerate neighbour configurations. Note this
+        does not touch the largest real gradients seen in this project's data (small, dense,
+        hot cells at plausible merger-shock fronts): those cells are not coincident with
+        their neighbours, so there is nothing here for the floor to catch.
         """
         if "velocity" not in self._r2tarray_cache:
             velocity_vfield = self.slice_velocity_vfield()
             varray_pointcloud = field_models.extract_pointcloud_varray(velocity_vfield)
             domain = self._get_pointcloud_domain()
+            assert domain.volumes is not None
             self._r2tarray_cache["velocity"] = gradient_operators.compute_gradient_wls(
                 positions=domain.positions,
                 values=varray_pointcloud.T,
                 k_neighbors=k_neighbors,
+                min_distances=0.01 * domain.volumes**(1 / 3),
             )
         return self._r2tarray_cache["velocity"]
 
