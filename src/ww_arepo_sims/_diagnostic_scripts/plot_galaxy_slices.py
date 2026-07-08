@@ -102,7 +102,7 @@ def _plot_panel(
         if cbar_percentile is not None:
             bound = float(numpy.percentile(numpy.abs(data), cbar_percentile))
             cbar_bounds = (-bound, bound)
-    y_bounds, x_bounds = panel.sfield_2d.udomain.domain_bounds
+    y_bounds, x_bounds = panel.sfield_2d.uniform_domain.domain_bounds
     plot_data.plot_2d_array(
         ax=ax,
         array_2d=data,
