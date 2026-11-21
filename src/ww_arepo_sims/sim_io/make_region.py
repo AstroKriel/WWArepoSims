@@ -54,7 +54,7 @@ class GalaxyRegion:
         self._domain: _domain_models.PointCloudDomain | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_PointCloud] = {}
         self._vfield_cache: dict[str, field_models.VectorField_PointCloud] = {}
-        self._r2tarray_cache: dict[str, NDArray[Any]] = {}
+        self._r2tarray_cache: dict[tuple[str, int], NDArray[Any]] = {}
 
     @property
     def snapshot_number(
@@ -182,18 +182,19 @@ class GalaxyRegion:
         hot cells at plausible merger-shock fronts): those cells are not coincident with
         their neighbours, so there is nothing here for the floor to catch.
         """
-        if "velocity" not in self._r2tarray_cache:
+        cache_key = ("velocity", k_neighbors)
+        if cache_key not in self._r2tarray_cache:
             velocity_vfield = self.slice_velocity_vfield()
             varray_pointcloud = field_models.extract_pointcloud_varray(velocity_vfield)
             domain = self._get_pointcloud_domain()
             assert domain.volumes is not None
-            self._r2tarray_cache["velocity"] = gradient_operators.compute_gradient_wls(
+            self._r2tarray_cache[cache_key] = gradient_operators.compute_gradient_wls(
                 positions=domain.positions,
                 values=varray_pointcloud.T,
                 k_neighbors=k_neighbors,
                 min_distances=0.01 * domain.volumes**(1 / 3),
             )
-        return self._r2tarray_cache["velocity"]
+        return self._r2tarray_cache[cache_key]
 
 
 ##
