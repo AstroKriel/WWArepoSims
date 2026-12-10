@@ -13,7 +13,7 @@ import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
-from jormi.ww_fields.fields_2d import (
+from jormi.ww_fields.uniform_grid.fields_2d import (
     domain_models,
     field_models,
     field_operators,
@@ -66,7 +66,7 @@ class GalaxySlicer:
         self._snapshot_number = snapshot_number
         self._is_face_on = is_face_on
         self._extent_kpc = extent_kpc
-        self._uniform_domain_2d: domain_models.UniformDomain_2D | None = None
+        self._uniform_grid_domain_2d: domain_models.UniformGridDomain_2D | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_2D] = {}
         self._sliced_vfield_cache: dict[str, field_models.SlicedVectorFields_2D] = {}
         self._rotated_velocity_gradient_r2tarray: NDArray[numpy.float32] | None = None
@@ -94,13 +94,13 @@ class GalaxySlicer:
     ## --- domain
     ##
 
-    def _get_uniform_domain_2d(
+    def _get_uniform_grid_domain_2d(
         self,
         *,
         resolution: tuple[int, int],
-    ) -> domain_models.UniformDomain_2D:
+    ) -> domain_models.UniformGridDomain_2D:
         """
-        Return the slice's `UniformDomain_2D`, built once from `extent_kpc` and `resolution`.
+        Return the slice's `UniformGridDomain_2D`, built once from `extent_kpc` and `resolution`.
 
         Sliced arrays have shape (npix_height, npix_width): axis 0 is the height/y axis,
         axis 1 is the width/x axis. `domain_bounds` is ordered to match `resolution`
@@ -108,8 +108,8 @@ class GalaxySlicer:
         `jormi.ww_plots.plot_data.AxisBounds` expects; callers converting to a plot's
         `axis_bounds` must swap the pair.
         """
-        if self._uniform_domain_2d is None:
-            self._uniform_domain_2d = domain_models.UniformDomain_2D(
+        if self._uniform_grid_domain_2d is None:
+            self._uniform_grid_domain_2d = domain_models.UniformGridDomain_2D(
                 periodicity=(False, False),
                 resolution=resolution,
                 domain_bounds=(
@@ -117,7 +117,7 @@ class GalaxySlicer:
                     (float(self._extent_kpc[0]), float(self._extent_kpc[1])),
                 ),
             )
-        return self._uniform_domain_2d
+        return self._uniform_grid_domain_2d
 
     ##
     ## --- point-cloud slicing
@@ -219,7 +219,7 @@ class GalaxySlicer:
             )
             self._sfield_cache["density"] = field_models.ScalarField_2D.from_2d_sarray(
                 sarray_2d=sarray_2d,
-                uniform_domain_2d=self._get_uniform_domain_2d(resolution=(sarray_2d.shape[0], sarray_2d.shape[1])),
+                uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=(sarray_2d.shape[0], sarray_2d.shape[1])),
                 field_name="density",
                 latex_label=r"\rho",
             )
@@ -237,7 +237,7 @@ class GalaxySlicer:
             )
             self._sfield_cache["internal_energy"] = field_models.ScalarField_2D.from_2d_sarray(
                 sarray_2d=sarray_2d,
-                uniform_domain_2d=self._get_uniform_domain_2d(resolution=(sarray_2d.shape[0], sarray_2d.shape[1])),
+                uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=(sarray_2d.shape[0], sarray_2d.shape[1])),
                 field_name="internal_energy",
                 latex_label=r"u",
             )
@@ -256,7 +256,7 @@ class GalaxySlicer:
             varray_2d_3comps = self._rotate_and_reorder_varray(varray_2d)
             self._sliced_vfield_cache["magnetic_field_sliced"] = field_models.SlicedVectorFields_2D.from_2d_varray(
                 varray_2d=varray_2d_3comps,
-                uniform_domain_2d=self._get_uniform_domain_2d(resolution=varray_2d_3comps.shape[1:]),
+                uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=varray_2d_3comps.shape[1:]),
                 field_name="magnetic_field",
                 latex_label=r"\vec{b}",
             )
@@ -277,7 +277,7 @@ class GalaxySlicer:
             varray_2d_3comps = self._rotate_and_reorder_varray(velocity_raw)
             self._sliced_vfield_cache["velocity_sliced"] = field_models.SlicedVectorFields_2D.from_2d_varray(
                 varray_2d=varray_2d_3comps,
-                uniform_domain_2d=self._get_uniform_domain_2d(resolution=varray_2d_3comps.shape[1:]),
+                uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=varray_2d_3comps.shape[1:]),
                 field_name="velocity",
                 latex_label=r"\vec{v}",
             )
@@ -298,7 +298,7 @@ class GalaxySlicer:
         ).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
-            uniform_domain_2d=internal_energy_sfield.uniform_domain,
+            uniform_grid_domain_2d=internal_energy_sfield.domain,
             field_name="temperature",
             latex_label=r"T",
         )
@@ -315,7 +315,7 @@ class GalaxySlicer:
         ).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
-            uniform_domain_2d=density_sfield.uniform_domain,
+            uniform_grid_domain_2d=density_sfield.domain,
             field_name="thermal_pressure",
             latex_label=r"p_\mathrm{th}",
         )
@@ -350,7 +350,7 @@ class GalaxySlicer:
         ).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
-            uniform_domain_2d=magnitude_sfield.uniform_domain,
+            uniform_grid_domain_2d=magnitude_sfield.domain,
             field_name="magnetic_energy_density",
             latex_label=r"E_\mathrm{mag}",
         )
@@ -371,7 +371,7 @@ class GalaxySlicer:
             ).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
-            uniform_domain_2d=thermal_pressure_sfield.uniform_domain,
+            uniform_grid_domain_2d=thermal_pressure_sfield.domain,
             field_name="plasma_beta",
             latex_label=r"\beta",
         )
@@ -425,7 +425,7 @@ class GalaxySlicer:
         sarray_2d = numpy.einsum("yxii->yx", rotated_gradient).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
-            uniform_domain_2d=self._get_uniform_domain_2d(resolution=sarray_2d.shape),
+            uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=sarray_2d.shape),
             field_name="velocity_divergence",
             latex_label=r"\nabla\cdot\vec{v}",
         )
@@ -463,7 +463,7 @@ class GalaxySlicer:
         ).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
-            uniform_domain_2d=self._get_uniform_domain_2d(resolution=sarray_2d.shape),
+            uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=sarray_2d.shape),
             field_name="stretching_term",
             latex_label=r"t_i t_j \partial_i v_j",
         )

@@ -14,8 +14,8 @@ from typing import final
 import numpy
 
 ## personal (local)
-from jormi.ww_arrays import compute_array_stats
-from jormi.ww_fields.fields_2d import field_models
+from jormi.ww_arrays import guard_nonfinite_values
+from jormi.ww_fields.uniform_grid.fields_2d import field_models
 from jormi.ww_io import manage_log
 from jormi.ww_plots import (
     add_color,
@@ -95,14 +95,14 @@ def _plot_panel(
     latex_label = panel.sfield_2d.latex_label
     cbar_bounds = None
     if apply_log10:
-        data = compute_array_stats.compute_safe_log10(numpy.abs(data)).astype(numpy.float32)
+        data = guard_nonfinite_values.compute_safe_log10(numpy.abs(data)).astype(numpy.float32)
         cbar_label = rf"$\log_{{10}}({latex_label})$"
     else:
         cbar_label = f"${latex_label}$"
         if cbar_percentile is not None:
             bound = float(numpy.percentile(numpy.abs(data), cbar_percentile))
             cbar_bounds = (-bound, bound)
-    y_bounds, x_bounds = panel.sfield_2d.uniform_domain.domain_bounds
+    y_bounds, x_bounds = panel.sfield_2d.domain.domain_bounds
     plot_data.plot_2d_array(
         ax=ax,
         array_2d=data,

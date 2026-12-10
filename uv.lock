@@ -1,5 +1,5 @@
 version = 1
-revision = 3
+revision = 5
 requires-python = ">=3.13"
 
 [[package]]
@@ -225,7 +225,7 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { editable = "../jormi" }
+source = { editable = "../jormi-worktrees/local-main" }
 dependencies = [
     { name = "cmasher" },
     { name = "h5py" },
@@ -243,7 +243,7 @@ dependencies = [
 requires-dist = [
     { name = "cmasher", specifier = ">=1.9.2" },
     { name = "h5py", specifier = ">=3.13.0" },
-    { name = "matplotlib", specifier = ">=3.10.1" },
+    { name = "matplotlib", specifier = ">=3.10.6" },
     { name = "memory-profiler", specifier = ">=0.61.0" },
     { name = "numpy", specifier = ">=2.2.4" },
     { name = "pebble", specifier = ">=5.1.1" },
@@ -839,7 +839,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "astropy", specifier = ">=6.0.0" },
-    { name = "jormi", editable = "../jormi" },
+    { name = "jormi", editable = "../jormi-worktrees/local-main" },
     { name = "numba", specifier = ">=0.60.0" },
     { name = "numpy", specifier = ">=2.0.0" },
     { name = "paicos" },

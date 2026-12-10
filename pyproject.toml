@@ -25,7 +25,7 @@ dependencies = [
 arepo-plot-galaxy-slices = "ww_arepo_sims._diagnostic_scripts.plot_galaxy_slices:main"
 
 [tool.uv.sources]
-jormi = { path = "../jormi", editable = true }
+jormi = { path = "../jormi-worktrees/local-main", editable = true }
 
 [dependency-groups]
 dev = [

@@ -13,9 +13,9 @@ import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
-from jormi.ww_arrays.farrays_3d_unstructured import gradient_operators
+from jormi.ww_arrays.point_cloud.farrays_3d import farray_operators
 from jormi.ww_fields import _domain_models
-from jormi.ww_fields.fields_unstructured import field_models
+from jormi.ww_fields.point_cloud.fields_3d import field_models
 from jormi.ww_io import manage_log
 
 ## local
@@ -93,7 +93,7 @@ class GalaxyRegion:
                 num_sdims=3,
                 periodicity=(False, False, False),
                 domain_bounds=domain_bounds,
-                positions=positions,
+                positions=positions.T,
                 volumes=volumes,
             )
         return self._domain
@@ -112,7 +112,7 @@ class GalaxyRegion:
             )
             self._sfield_cache["density"] = field_models.ScalarField_PointCloud.from_pointcloud_sarray(
                 sarray_pointcloud=sarray_pointcloud,
-                pointcloud_domain=self._get_pointcloud_domain(),
+                point_cloud_domain=self._get_pointcloud_domain(),
                 field_name="density",
                 latex_label=r"\rho",
             )
@@ -132,7 +132,7 @@ class GalaxyRegion:
             )
             self._vfield_cache["velocity"] = field_models.VectorField_PointCloud.from_pointcloud_varray(
                 varray_pointcloud=varray_pointcloud,
-                pointcloud_domain=self._get_pointcloud_domain(),
+                point_cloud_domain=self._get_pointcloud_domain(),
                 field_name="velocity",
                 latex_label=r"\vec{v}",
             )
@@ -148,7 +148,7 @@ class GalaxyRegion:
             )
             self._vfield_cache["magnetic_field"] = field_models.VectorField_PointCloud.from_pointcloud_varray(
                 varray_pointcloud=varray_pointcloud,
-                pointcloud_domain=self._get_pointcloud_domain(),
+                point_cloud_domain=self._get_pointcloud_domain(),
                 field_name="magnetic_field",
                 latex_label=r"\vec{b}",
             )
@@ -166,12 +166,12 @@ class GalaxyRegion:
         """
         Velocity gradient tensor `d_i v_j`; shape (num_cells, 3, 3), km s^-1 kpc^-1.
 
-        Reconstructed via `compute_gradient_wls` on the global simulation frame (not
+        Reconstructed via `compute_varray_grad` on the global simulation frame (not
         rotated into the disc frame); a raw array, not a typed field, since jormi has no
         rank-2 tensor field type yet and this is an intermediate consumed by contractions
         (divergence, stretching term), not a quantity that needs its own persistent identity.
 
-        `min_distances` guards `compute_gradient_wls` against a near-(but not exactly)
+        `min_distances` guards `compute_varray_grad` against a near-(but not exactly)
         coincident neighbour pair, which can still make its inverse-distance-squared
         weighting explode. A Voronoi cell's nearest neighbour sits at roughly 0.2-0.9x its
         own size (`volumes ** (1/3)`) as a matter of ordinary mesh geometry (checked on real
@@ -188,12 +188,14 @@ class GalaxyRegion:
             varray_pointcloud = field_models.extract_pointcloud_varray(velocity_vfield)
             domain = self._get_pointcloud_domain()
             assert domain.volumes is not None
-            self._r2tarray_cache[cache_key] = gradient_operators.compute_gradient_wls(
+            gradient_r2tarray = farray_operators.compute_varray_grad(
+                varray_pointcloud,
                 positions=domain.positions,
-                values=varray_pointcloud.T,
                 k_neighbors=k_neighbors,
                 min_distances=0.01 * domain.volumes**(1 / 3),
             )
+            ## jormi returns (3, 3, num_cells); move cells to the front
+            self._r2tarray_cache[cache_key] = numpy.moveaxis(gradient_r2tarray, -1, 0)
         return self._r2tarray_cache[cache_key]
 
 
