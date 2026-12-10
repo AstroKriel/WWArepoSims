@@ -225,7 +225,7 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { editable = "../jormi-worktrees/local-main" }
+source = { editable = "../jormi" }
 dependencies = [
     { name = "cmasher" },
     { name = "h5py" },
@@ -839,7 +839,7 @@ dev = [
 [package.metadata]
 requires-dist = [
     { name = "astropy", specifier = ">=6.0.0" },
-    { name = "jormi", editable = "../jormi-worktrees/local-main" },
+    { name = "jormi", editable = "../jormi" },
     { name = "numba", specifier = ">=0.60.0" },
     { name = "numpy", specifier = ">=2.0.0" },
     { name = "paicos" },
