@@ -14,9 +14,9 @@ from typing import final
 import numpy
 
 ## personal (local)
+from huginn import manage_log
 from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields.uniform_grid.fields_2d import field_models
-from jormi.ww_io import manage_log
 from jormi.ww_plots import (
     add_color,
     annotate_axis,
@@ -207,7 +207,7 @@ class ScriptInterface:
         self,
         snapshot_number: int,
     ) -> None:
-        manage_log.log_task(text=f"snapshot {snapshot_number:03d}")
+        manage_log.log_task(f"snapshot {snapshot_number:03d}")
         with load_snapshot.ArepoSnapshot(
             self._data_directory,
             snapshot_number,
@@ -308,7 +308,6 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    manage_log.set_block_width_mode(manage_log.BlockWidthMode.PRACTICAL)
     style_plots.set_theme()
     args = _parse_args()
     if args.orientation == "both":

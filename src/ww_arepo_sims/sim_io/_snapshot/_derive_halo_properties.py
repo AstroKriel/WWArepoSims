@@ -11,7 +11,7 @@ from astropy import units as astropy_units
 from numpy.typing import NDArray
 
 ## personal (local)
-from jormi.ww_io import manage_log
+from huginn import manage_log
 
 ##
 ## === CONSTANTS
@@ -89,11 +89,9 @@ class _DeriveHaloProperties:
         cold_indices = numpy.where(cold_mask)[0]
         cold_snapshot = inner_snapshot.select(cold_indices, parttype=0)
         number_cold = len(cold_snapshot["0_Masses"])
-        manage_log.log_note(text=f"cold dense gas cells selected: {number_cold}.")
+        manage_log.log_note(f"cold dense gas cells selected: {number_cold}.")
         if number_cold == 0:
-            manage_log.log_hint(
-                text="no cold dense gas found; defaulting to z-axis orientation.",
-            )
+            manage_log.log_note("no cold dense gas found; defaulting to z-axis orientation.")
             angular_momentum = numpy.array([0.0, 0.0, 1.0])
         else:
             velocity_centre = paicos_snapshot.Cat.Sub["SubhaloVel"][0]
@@ -134,9 +132,7 @@ class _DeriveHaloProperties:
         inner_snapshot = paicos_snapshot.select(inner_indices, parttype=0)
         masses = inner_snapshot["0_Masses"].to_physical.to("M_sun").value
         if masses.size == 0:
-            manage_log.log_hint(
-                text="no cells in inner halo; returning subhalo bulk velocity.",
-            )
+            manage_log.log_note("no cells in inner halo; returning subhalo bulk velocity.")
             return halo_properties.bulk_velocity.copy()
         velocities = inner_snapshot["0_Velocities"].to_physical.to("km s^-1").value
         bulk_velocity = numpy.average(

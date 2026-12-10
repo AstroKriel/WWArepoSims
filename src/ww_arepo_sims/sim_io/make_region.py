@@ -13,10 +13,10 @@ import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
+from huginn import manage_log
 from jormi.ww_arrays.point_cloud.farrays_3d import farray_operators
 from jormi.ww_fields import _domain_models
 from jormi.ww_fields.point_cloud.fields_3d import field_models
-from jormi.ww_io import manage_log
 
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
@@ -229,7 +229,7 @@ def make_galaxy_region(
         Selection radius as a fraction of R200c; default 1.5.
     """
     paicos_snapshot = snapshot._require_open()  # pyright: ignore[reportAttributeAccessIssue]
-    manage_log.log_task(text="selecting galaxy region")
+    manage_log.log_task("selecting galaxy region")
     centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
     r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
     selection_indices = paicos.util.get_index_of_radial_range(
@@ -239,7 +239,7 @@ def make_galaxy_region(
         radius_r200c * r200c_comoving,
     )
     paicos_selected_snapshot = paicos_snapshot.select(selection_indices, parttype=0)
-    manage_log.log_note(text=f"cells selected: {len(paicos_selected_snapshot['0_Masses'])}.")
+    manage_log.log_note(f"cells selected: {len(paicos_selected_snapshot['0_Masses'])}.")
     return GalaxyRegion(
         paicos_selected_snapshot=paicos_selected_snapshot,
         snapshot_number=snapshot.snapshot_number,

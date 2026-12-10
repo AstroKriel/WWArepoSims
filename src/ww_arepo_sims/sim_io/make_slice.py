@@ -13,12 +13,12 @@ import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
+from huginn import manage_log
 from jormi.ww_fields.uniform_grid.fields_2d import (
     domain_models,
     field_models,
     field_operators,
 )
-from jormi.ww_io import manage_log
 
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
@@ -512,12 +512,12 @@ def make_galaxy_slicer(
         Pixel resolution along the shorter (height) axis.
     """
     paicos_snapshot = snapshot._require_open()  # pyright: ignore[reportAttributeAccessIssue]
-    manage_log.log_task(text="computing disc orientation")
+    manage_log.log_task("computing disc orientation")
     orientation = snapshot.compute_disc_orientation(
         halo_properties=halo_properties,
         is_face_on=is_face_on,
     )
-    manage_log.log_task(text="building slicer")
+    manage_log.log_task("building slicer")
     r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
     half_height = width_r200c * r200c_comoving
     half_width = aspect * half_height

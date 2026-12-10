@@ -12,7 +12,7 @@ import numpy
 from numpy.typing import NDArray
 
 ## personal (local)
-from jormi.ww_io import manage_log
+from huginn import manage_log
 
 ## local
 from ww_arepo_sims.sim_io.load_snapshot import ArepoSnapshot
@@ -73,8 +73,8 @@ def load_halo_properties(
     virial_radius = float(
         catalogue.Group["Group_R_Crit200"][group_index].to_physical.to("kpc").value,
     )
-    manage_log.log_note(text=f"galaxy centre: {position} kpc.")
-    manage_log.log_note(text=f"virial radius: {virial_radius:.1f} kpc.")
+    manage_log.log_note(f"galaxy centre: {position} kpc.")
+    manage_log.log_note(f"virial radius: {virial_radius:.1f} kpc.")
     return HaloProperties(
         position=position,
         bulk_velocity=bulk_velocity,

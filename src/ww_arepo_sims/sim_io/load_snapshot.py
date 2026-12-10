@@ -15,7 +15,7 @@ import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
-from jormi.ww_io import manage_log
+from huginn import manage_log
 
 ## local
 from ww_arepo_sims.sim_io._snapshot import (
@@ -67,7 +67,7 @@ class ArepoSnapshot(
     def __enter__(
         self,
     ) -> "ArepoSnapshot":
-        manage_log.log_task(text=f"loading snapshot {self._snapshot_number:03d}")
+        manage_log.log_task(f"loading snapshot {self._snapshot_number:03d}")
         self._paicos_snapshot = paicos.Snapshot(
             str(self._data_directory),
             self._snapshot_number,
@@ -93,9 +93,7 @@ class ArepoSnapshot(
     ) -> Any:
         """Return `self._paicos_snapshot`; raise if not inside a context manager."""
         if self._paicos_snapshot is None:
-            msg = "snapshot is not open; use `ArepoSnapshot` as a context manager."
-            manage_log.log_error(text=msg)
-            raise RuntimeError(msg)
+            raise RuntimeError("snapshot is not open; use `ArepoSnapshot` as a context manager.")
         return self._paicos_snapshot
 
     ##

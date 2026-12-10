@@ -15,6 +15,7 @@ requires-python = ">=3.13"
 ## runtime dependencies (installed automatically with the package)
 dependencies = [
   "astropy>=6.0.0",
+  "huginn",
   "jormi",
   "numba>=0.60.0",
   "numpy>=2.0.0",
@@ -25,6 +26,7 @@ dependencies = [
 arepo-plot-galaxy-slices = "ww_arepo_sims._diagnostic_scripts.plot_galaxy_slices:main"
 
 [tool.uv.sources]
+huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "99799c1402f301cd3f731c87c7d193fd6d369357" }
 jormi = { path = "../jormi", editable = true }
 
 [dependency-groups]

@@ -8,7 +8,7 @@
 from pathlib import Path
 
 ## personal (local)
-from jormi.ww_io import manage_log
+from huginn import manage_log
 
 ##
 ## === FUNCTIONS
@@ -29,9 +29,7 @@ def get_snapshot_numbers(
         if suffix.isdigit():
             snapshot_numbers.append(int(suffix))
     if not snapshot_numbers:
-        manage_log.log_hint(
-            text=f"no snapshots matching `{basename}_*.hdf5` found in {data_directory}.",
-        )
+        manage_log.log_note(f"no snapshots matching `{basename}_*.hdf5` found in {data_directory}.")
     return snapshot_numbers
 
 
