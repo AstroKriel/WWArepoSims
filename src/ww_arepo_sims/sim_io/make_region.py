@@ -85,7 +85,12 @@ class GalaxyRegion:
     def _get_pointcloud_domain(
         self,
     ) -> domain_models.PointCloudDomain_3D:
-        """Return the region's `PointCloudDomain_3D`, built once from cell positions and volumes."""
+        """
+        Return the region's `PointCloudDomain_3D`, built once from cell positions and volumes.
+
+        Its `x0`, `x1` and `x2` axes are the global simulation axes, not the disc-frame axes
+        of a `GalaxySlicer`.
+        """
         if self._domain is None:
             positions = self._selected["0_Coordinates"].to_physical.to("kpc").value.astype(numpy.float32)
             volumes = self._selected["0_Volume"].to_physical.to("kpc^3").value.astype(numpy.float32)
