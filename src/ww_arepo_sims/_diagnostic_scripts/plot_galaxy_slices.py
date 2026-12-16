@@ -42,7 +42,7 @@ from ww_arepo_sims.sim_io import make_slice
 _FACE_ON = "face-on"
 _EDGE_ON = "edge-on"
 
-## `GalaxyRegion`'s selection radius must exceed the slicer's field of view (half-width up to
+## `GalaxyRegion`'s selection radius must exceed the slicer's field of view (half-length along `x0` up to
 ## `aspect * width_r200c`, `aspect=2.0` in `make_galaxy_slicer`) plus margin for WLS neighbours
 ## near the boundary; see `make_region.make_galaxy_region`'s docstring.
 _REGION_RADIUS_MARGIN = 3.0
@@ -114,12 +114,11 @@ def _plot_panel(
                 lower=-bound,
                 upper=bound,
             )
-    ## the slice is indexed [rows, cols], with rows along y and cols along x
-    height_bounds, width_bounds = slice_panel.sfield_2d.domain.domain_bounds
+    x0_bounds, x1_bounds = slice_panel.sfield_2d.domain.domain_bounds
     array_axes = plot_data.ArrayAxes(
-        data_format="ij",
-        axis0_bounds=height_bounds,
-        axis1_bounds=width_bounds,
+        data_format="xy",
+        axis0_bounds=x0_bounds,
+        axis1_bounds=x1_bounds,
     )
     plot_data.plot_2d_array(
         panel=panel,
@@ -132,8 +131,8 @@ def _plot_panel(
         colorbar_label=colorbar_label,
         colorbar_side=box_positions.Positions.Side.Right,
     )
-    panel.set_xlabel("x (kpc)")
-    panel.set_ylabel("y (kpc)")
+    panel.set_xlabel(r"$x_0$ (kpc)")
+    panel.set_ylabel(r"$x_1$ (kpc)")
     annotate_panel.add_text(
         panel=panel,
         x_pos_fraction=0.035,
@@ -154,11 +153,11 @@ def _render_field(
     out_dir: Path,
 ) -> None:
     field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
-    slice_height, slice_width = slice_panels[0].sfield_2d.domain.domain_lengths
+    x0_length, x1_length = slice_panels[0].sfield_2d.domain.domain_lengths
     figure, panel_grid = manage_figure.create_figure_grid(
         num_panel_rows=len(slice_panels),
         num_panel_cols=1,
-        panel_aspect_ratio=slice_width / slice_height,
+        panel_aspect_ratio=x0_length / x1_length,
     )
     for row_index, slice_panel in enumerate(slice_panels):
         _plot_panel(
@@ -305,13 +304,13 @@ def _parse_args() -> argparse.Namespace:
         "--npix",
         type=int,
         default=512,
-        help="pixel resolution along the shorter axis (default: 512)",
+        help="pixel resolution along x1, the shorter axis (default: 512)",
     )
     parser.add_argument(
         "--width",
         type=float,
         default=0.5,
-        help="half-height of the field of view as a fraction of R200c (default: 0.5)",
+        help="half-length of the field of view along x1, the shorter axis, as a fraction of R200c (default: 0.5)",
     )
     parser.add_argument(
         "--log10",

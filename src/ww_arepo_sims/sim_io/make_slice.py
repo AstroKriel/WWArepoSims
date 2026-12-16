@@ -88,7 +88,7 @@ class GalaxySlicer:
     def extent_kpc(
         self,
     ) -> NDArray[numpy.float64]:
-        """Field-of-view bounds `(x_min, x_max, y_min, y_max)`, physical kpc."""
+        """Field-of-view bounds `(x0_min, x0_max, x1_min, x1_max)` in the disc frame, physical kpc."""
         return self._extent_kpc
 
     ##
@@ -103,27 +103,31 @@ class GalaxySlicer:
         """
         Return the slice's `UniformGridDomain_2D`, built once from `extent_kpc` and `resolution`.
 
-        Sliced arrays have shape (npix_height, npix_width): axis 0 is the height/y axis,
-        axis 1 is the width/x axis. `domain_bounds` is ordered to match `resolution`
-        axis-for-axis, i.e. (y-range, x-range), not the (x-range, y-range) order that
-        `jormi.ww_plots.plot_data.AxisBounds` expects; callers converting to a plot's
-        `axis_bounds` must swap the pair.
+        Sliced arrays are indexed `[x0, x1]`, as on every jormi uniform grid: array axis 0 runs
+        along the disc-frame `x0` axis and array axis 1 along `x1`.
         """
         if self._uniform_grid_domain_2d is None:
-            height_bounds = bounds_types.StrictlyIncreasingBounds(
-                lower=float(self._extent_kpc[2]),
-                upper=float(self._extent_kpc[3]),
-            )
-            width_bounds = bounds_types.StrictlyIncreasingBounds(
+            x0_bounds = bounds_types.StrictlyIncreasingBounds(
                 lower=float(self._extent_kpc[0]),
                 upper=float(self._extent_kpc[1]),
+            )
+            x1_bounds = bounds_types.StrictlyIncreasingBounds(
+                lower=float(self._extent_kpc[2]),
+                upper=float(self._extent_kpc[3]),
             )
             self._uniform_grid_domain_2d = domain_models.UniformGridDomain_2D(
                 periodicity=(False, False),
                 resolution=resolution,
-                domain_bounds=(height_bounds, width_bounds),
+                domain_bounds=(x0_bounds, x1_bounds),
             )
         return self._uniform_grid_domain_2d
+
+    @staticmethod
+    def _swap_to_x0_x1_order(
+        paicos_array_2d: NDArray[Any],
+    ) -> NDArray[Any]:
+        """Paicos returns a slice indexed `[x1, x0, ...]`; swap its first two axes to `[x0, x1, ...]`."""
+        return numpy.swapaxes(paicos_array_2d, 0, 1)
 
     ##
     ## --- point-cloud slicing
@@ -133,27 +137,32 @@ class GalaxySlicer:
         self,
     ) -> NDArray[numpy.float64]:
         """
-        Global-frame 3D position of each pixel centre; shape (npix_height, npix_width, 3), kpc.
+        Global-frame 3D position of each pixel centre; shape (num_x0_cells, num_x1_cells, 3), kpc.
 
         Mirrors paicos's own pixel-centre convention (`extent[0] + (i + 0.5) * width / npix`)
         so a custom nearest-cell slice lines up exactly with every paicos-native sliced field.
         `extent_kpc` is already centred (an offset from `center`, not an absolute position), so
-        each offset is placed directly along the slice's own in-plane basis vectors.
+        each offset is placed directly along the disc-frame `x0` and `x1` unit vectors.
         """
-        npix_height = self._slicer.npix_height
-        npix_width = self._slicer.npix_width
-        x_min, x_max, y_min, y_max = self._extent_kpc
-        x_offsets = x_min + (numpy.arange(npix_width) + 0.5) * (x_max - x_min) / npix_width
-        y_offsets = y_min + (numpy.arange(npix_height) + 0.5) * (y_max - y_min) / npix_height
-        grid_x, grid_y = numpy.meshgrid(x_offsets, y_offsets)
+        ## paicos names the slice axes by their screen role: width runs along x0, height along x1
+        num_x0_cells = self._slicer.npix_width
+        num_x1_cells = self._slicer.npix_height
+        x0_min, x0_max, x1_min, x1_max = self._extent_kpc
+        x0_offsets = x0_min + (numpy.arange(num_x0_cells) + 0.5) * (x0_max - x0_min) / num_x0_cells
+        x1_offsets = x1_min + (numpy.arange(num_x1_cells) + 0.5) * (x1_max - x1_min) / num_x1_cells
+        x0_offset_grid, x1_offset_grid = numpy.meshgrid(
+            x0_offsets,
+            x1_offsets,
+            indexing="ij",
+        )
         center_kpc = self._slicer.center.to_physical.to("kpc").value
         orientation = self._slicer.orientation
-        perp_vector1 = orientation.cartesian_unit_vectors["x"]
-        perp_vector2 = orientation.cartesian_unit_vectors["y"]
+        x0_unit_vector = orientation.cartesian_unit_vectors["x"]
+        x1_unit_vector = orientation.cartesian_unit_vectors["y"]
         return (
             center_kpc[numpy.newaxis, numpy.newaxis, :] +
-            grid_x[..., numpy.newaxis] * perp_vector1[numpy.newaxis, numpy.newaxis, :] +
-            grid_y[..., numpy.newaxis] * perp_vector2[numpy.newaxis, numpy.newaxis, :]
+            x0_offset_grid[..., numpy.newaxis] * x0_unit_vector[numpy.newaxis, numpy.newaxis, :] +
+            x1_offset_grid[..., numpy.newaxis] * x1_unit_vector[numpy.newaxis, numpy.newaxis, :]
         )
 
     def slice_pointcloud_sarray(
@@ -171,11 +180,11 @@ class GalaxySlicer:
         reusing paicos's internal nearest-cell index.
         """
         pixel_positions_kpc = self._compute_pixel_positions_kpc()
-        npix_height, npix_width, _ = pixel_positions_kpc.shape
+        num_x0_cells, num_x1_cells, _ = pixel_positions_kpc.shape
         _, nearest_indices = region.pointcloud_domain.kdtree.query(
             pixel_positions_kpc.reshape(-1, 3),
         )
-        return sarray_pointcloud[nearest_indices].reshape(npix_height, npix_width).astype(numpy.float32)
+        return sarray_pointcloud[nearest_indices].reshape(num_x0_cells, num_x1_cells).astype(numpy.float32)
 
     def slice_pointcloud_r2tarray(
         self,
@@ -183,13 +192,13 @@ class GalaxySlicer:
         region: GalaxyRegion,
         r2tarray_pointcloud: NDArray[Any],
     ) -> NDArray[numpy.float32]:
-        """Nearest-cell-sample a per-cell rank-2 tensor array from `region`; shape (npix_height, npix_width, 3, 3)."""
+        """Nearest-cell-sample a per-cell rank-2 tensor array from `region`; shape (num_x0_cells, num_x1_cells, 3, 3)."""
         pixel_positions_kpc = self._compute_pixel_positions_kpc()
-        npix_height, npix_width, _ = pixel_positions_kpc.shape
+        num_x0_cells, num_x1_cells, _ = pixel_positions_kpc.shape
         _, nearest_indices = region.pointcloud_domain.kdtree.query(
             pixel_positions_kpc.reshape(-1, 3),
         )
-        return r2tarray_pointcloud[nearest_indices].reshape(npix_height, npix_width, 3, 3).astype(numpy.float32)
+        return r2tarray_pointcloud[nearest_indices].reshape(num_x0_cells, num_x1_cells, 3, 3).astype(numpy.float32)
 
     ##
     ## --- rotation
@@ -200,15 +209,16 @@ class GalaxySlicer:
         varray_2d: NDArray[Any],
     ) -> NDArray[numpy.float32]:
         """
-        Rotate a (npix_y, npix_x, 3) global-frame vector into the disc-oriented frame.
+        Rotate a paicos (num_x1_cells, num_x0_cells, 3) global-frame vector slice into the disc frame.
 
         The slicer's `orientation.inverse_rotation_matrix` maps global simulation
-        components onto (perp_vector1, perp_vector2, normal_vector), i.e. onto the
-        slice's own (in-plane, in-plane, out-of-plane) axes. Components are then
-        moved to axis 0, giving shape (3, npix_y, npix_x) for `SlicedVectorFields_2D`.
+        components onto the disc-frame `(x0, x1, x2)` axes: `x0` and `x1` in the plane,
+        `x2` along its normal. The result is indexed `[component, x0, x1]`, with shape
+        (3, num_x0_cells, num_x1_cells), for `SlicedVectorFields_2D`.
         """
         inverse_rotation_matrix = numpy.asarray(self._slicer.orientation.inverse_rotation_matrix)
-        rotated_varray_2d = numpy.einsum("ij,...j->...i", inverse_rotation_matrix, varray_2d)
+        x0_x1_ordered_varray_2d = self._swap_to_x0_x1_order(varray_2d)
+        rotated_varray_2d = numpy.einsum("ij,...j->...i", inverse_rotation_matrix, x0_x1_ordered_varray_2d)
         return numpy.moveaxis(rotated_varray_2d, -1, 0).astype(numpy.float32)
 
     ##
@@ -220,9 +230,10 @@ class GalaxySlicer:
     ) -> field_models.ScalarField_2D:
         """Volume-weighted density slice; g cm^-3."""
         if "density" not in self._sfield_cache:
-            sarray_2d = (
+            paicos_sarray_2d = (
                 self._slicer.slice_variable("0_Density").to_physical.to("g cm^-3").value.astype(numpy.float32)
             )
+            sarray_2d = self._swap_to_x0_x1_order(paicos_sarray_2d)
             self._sfield_cache["density"] = field_models.ScalarField_2D.from_2d_sarray(
                 sarray_2d=sarray_2d,
                 uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=(sarray_2d.shape[0], sarray_2d.shape[1])),
@@ -236,11 +247,12 @@ class GalaxySlicer:
     ) -> field_models.ScalarField_2D:
         """Volume-weighted specific internal energy slice; erg g^-1."""
         if "internal_energy" not in self._sfield_cache:
-            sarray_2d = (
+            paicos_sarray_2d = (
                 self._slicer.slice_variable("0_InternalEnergy").to_physical.to("erg g^-1").value.astype(
                     numpy.float32
                 )
             )
+            sarray_2d = self._swap_to_x0_x1_order(paicos_sarray_2d)
             self._sfield_cache["internal_energy"] = field_models.ScalarField_2D.from_2d_sarray(
                 sarray_2d=sarray_2d,
                 uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=(sarray_2d.shape[0], sarray_2d.shape[1])),
@@ -394,7 +406,7 @@ class GalaxySlicer:
     ) -> NDArray[numpy.float32]:
         """
         Velocity gradient tensor `d_i v_j`, sliced onto this plane and rotated into the disc
-        frame; shape (npix_height, npix_width, 3, 3), km s^-1 kpc^-1.
+        frame; shape (num_x0_cells, num_x1_cells, 3, 3), km s^-1 kpc^-1.
 
         A rank-2 tensor rotates as `R @ T @ R^T`, not a single application of the rotation
         matrix like a vector; verified rotation-invariant in its trace (divergence) to
@@ -408,7 +420,7 @@ class GalaxySlicer:
             )
             inverse_rotation_matrix = numpy.asarray(self._slicer.orientation.inverse_rotation_matrix)
             self._rotated_velocity_gradient_r2tarray = numpy.einsum(
-                "ij,yxjk,lk->yxil",
+                "ij,...jk,lk->...il",
                 inverse_rotation_matrix,
                 sliced_gradient,
                 inverse_rotation_matrix,
@@ -428,7 +440,7 @@ class GalaxySlicer:
             region=region,
             k_neighbors=k_neighbors,
         )
-        sarray_2d = numpy.einsum("yxii->yx", rotated_gradient).astype(numpy.float32)
+        sarray_2d = numpy.einsum("...ii->...", rotated_gradient).astype(numpy.float32)
         return field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=sarray_2d,
             uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=sarray_2d.shape),
@@ -462,7 +474,7 @@ class GalaxySlicer:
         ):
             unit_b = b_full / b_magnitude[..., numpy.newaxis]
         sarray_2d = numpy.einsum(
-            "yxi,yxj,yxij->yx",
+            "...i,...j,...ij->...",
             unit_b,
             unit_b,
             rotated_gradient,
@@ -509,13 +521,13 @@ def make_galaxy_slicer(
         `True` for a face-on view along the angular momentum; `False` for edge-on.
 
     - `width_r200c`:
-        Half-height of the field of view as a fraction of R200c.
+        Half-length of the field of view along `x1`, the shorter axis, as a fraction of R200c.
 
     - `aspect`:
-        Width-to-height ratio; default 2.0.
+        Ratio of the field-of-view length along `x0` to that along `x1`; default 2.0.
 
     - `npix`:
-        Pixel resolution along the shorter (height) axis.
+        Pixel resolution along `x1`, the shorter axis.
     """
     paicos_snapshot = snapshot._require_open()  # pyright: ignore[reportAttributeAccessIssue]
     manage_log.log_task("computing disc orientation")
@@ -525,15 +537,16 @@ def make_galaxy_slicer(
     )
     manage_log.log_task("building slicer")
     r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
-    half_height = width_r200c * r200c_comoving
-    half_width = aspect * half_height
+    x1_half_length = width_r200c * r200c_comoving
+    x0_half_length = aspect * x1_half_length
+    ## paicos takes the full lengths along x0, x1 and x2, the last being zero for a slice
     widths = numpy.array(
         [
-            float(half_width.value) * 2.0,
-            float(half_height.value) * 2.0,
+            float(x0_half_length.value) * 2.0,
+            float(x1_half_length.value) * 2.0,
             0.0,
         ]
-    ) * half_height.uq
+    ) * x1_half_length.uq
     centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
     paicos_slicer = paicos.Slicer(paicos_snapshot, centre_comoving, widths, orientation, npix=npix)
     extent_kpc = paicos_slicer.centered_extent.to("kpc").to_physical.value.astype(numpy.float64)
