@@ -19,11 +19,12 @@ from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields.uniform_grid.fields_2d import field_models
 from jormi.ww_plots import (
     add_color,
-    annotate_axis,
-    manage_plots,
+    annotate_panel,
+    manage_figure,
     plot_data,
-    style_plots,
+    style_figure,
 )
+from jormi.ww_types import bounds_types, box_positions
 
 ## local
 from ww_arepo_sims._script_tools import cli
@@ -83,49 +84,63 @@ def _load_2d_sfield(
 ##
 
 
+def _get_orientation_label(
+    slicer: make_slice.GalaxySlicer,
+) -> str:
+    if slicer.is_face_on:
+        return _FACE_ON
+    return _EDGE_ON
+
+
 def _plot_panel(
     *,
-    ax: manage_plots.PlotAxis,
-    panel: _SlicePanel,
+    panel: manage_figure.Panel,
+    slice_panel: _SlicePanel,
     cmap_name: str,
     apply_log10: bool,
     cbar_percentile: float | None,
 ) -> None:
-    data = field_models.extract_2d_sarray(panel.sfield_2d)
-    latex_label = panel.sfield_2d.latex_label
-    cbar_bounds = None
+    sarray_2d = field_models.extract_2d_sarray(slice_panel.sfield_2d)
+    latex_label = slice_panel.sfield_2d.latex_label
+    colorbar_bounds = None
     if apply_log10:
-        data = guard_nonfinite_values.compute_safe_log10(numpy.abs(data)).astype(numpy.float32)
-        cbar_label = rf"$\log_{{10}}({latex_label})$"
+        sarray_2d = guard_nonfinite_values.compute_safe_log10(numpy.abs(sarray_2d)).astype(numpy.float32)
+        colorbar_label = rf"$\log_{{10}}({latex_label})$"
     else:
-        cbar_label = f"${latex_label}$"
+        colorbar_label = f"${latex_label}$"
         if cbar_percentile is not None:
-            bound = float(numpy.percentile(numpy.abs(data), cbar_percentile))
-            cbar_bounds = (-bound, bound)
-    y_bounds, x_bounds = panel.sfield_2d.domain.domain_bounds
-    plot_data.plot_2d_array(
-        ax=ax,
-        array_2d=data,
+            bound = float(numpy.percentile(numpy.abs(sarray_2d), cbar_percentile))
+            colorbar_bounds = bounds_types.IncreasingBounds(
+                lower=-bound,
+                upper=bound,
+            )
+    ## the slice is indexed [rows, cols], with rows along y and cols along x
+    height_bounds, width_bounds = slice_panel.sfield_2d.domain.domain_bounds
+    array_axes = plot_data.ArrayAxes(
         data_format="ij",
-        axis_aspect_ratio="equal",
-        axis_bounds=(x_bounds, y_bounds),
-        cbar_bounds=cbar_bounds,
-        palette_config=add_color.SequentialConfig(palette_name=cmap_name),
-        add_cbar=True,
-        cbar_label=cbar_label,
-        cbar_side="right",
+        axis0_bounds=height_bounds,
+        axis1_bounds=width_bounds,
     )
-    ax.set_xlabel("x (kpc)")
-    ax.set_ylabel("y (kpc)")
-    orientation_label = _FACE_ON if panel.slicer.is_face_on else _EDGE_ON
-    annotate_axis.add_text(
-        ax=ax,
-        x_pos=0.035,
-        y_pos=0.925,
-        x_alignment="left",
-        y_alignment="top",
-        label=orientation_label,
-        text_size=14,
+    plot_data.plot_2d_array(
+        panel=panel,
+        array_2d=sarray_2d,
+        array_axes=array_axes,
+        data_aspect_ratio="equal",
+        colorbar_bounds=colorbar_bounds,
+        palette_config=add_color.SequentialPaletteConfig(palette_name=cmap_name),
+        add_colorbar=True,
+        colorbar_label=colorbar_label,
+        colorbar_side=box_positions.Positions.Side.Right,
+    )
+    panel.set_xlabel("x (kpc)")
+    panel.set_ylabel("y (kpc)")
+    annotate_panel.add_text(
+        panel=panel,
+        x_pos_fraction=0.035,
+        y_pos_fraction=0.925,
+        label=_get_orientation_label(slice_panel.slicer),
+        x_alignment=box_positions.Positions.Side.Left,
+        y_alignment=box_positions.Positions.Side.Top,
         box_alpha=0.5,
     )
 
@@ -133,31 +148,36 @@ def _plot_panel(
 def _render_field(
     *,
     field_name: str,
-    panels: list[_SlicePanel],
+    slice_panels: list[_SlicePanel],
     snapshot_number: int,
     apply_log10: bool,
     out_dir: Path,
 ) -> None:
     field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
-    fig, axs_grid = manage_plots.create_figure_grid(
-        num_rows=len(panels),
-        num_cols=1,
-        y_spacing=1.0,
+    slice_height, slice_width = slice_panels[0].sfield_2d.domain.domain_lengths
+    figure, panel_grid = manage_figure.create_figure_grid(
+        num_panel_rows=len(slice_panels),
+        num_panel_cols=1,
+        panel_aspect_ratio=slice_width / slice_height,
     )
-    for row_index, panel in enumerate(panels):
+    for row_index, slice_panel in enumerate(slice_panels):
         _plot_panel(
-            ax=axs_grid[row_index][0],
-            panel=panel,
+            panel=panel_grid[row_index, 0],
+            slice_panel=slice_panel,
             cmap_name=field_meta.cmap,
             apply_log10=apply_log10,
             cbar_percentile=field_meta.cbar_percentile,
         )
-    orientation_part = "-".join(
-        _FACE_ON if _panel.slicer.is_face_on else _EDGE_ON for _panel in panels
+    orientation_part = "-".join(_get_orientation_label(_slice_panel.slicer) for _slice_panel in slice_panels)
+    if apply_log10:
+        log_prefix = "log10_"
+    else:
+        log_prefix = ""
+    figure_name = f"{log_prefix}{field_name}-{orientation_part}-snap{snapshot_number:03d}.png"
+    manage_figure.save_and_close_figure(
+        figure=figure,
+        figure_path=out_dir / figure_name,
     )
-    log_prefix = "log10_" if apply_log10 else ""
-    fig_name = f"{log_prefix}{field_name}-{orientation_part}-snap{snapshot_number:03d}.png"
-    manage_plots.save_figure(fig=fig, fig_path=out_dir / fig_name)
 
 
 ##
@@ -242,16 +262,16 @@ class ScriptInterface:
                     width_r200c=self._width_r200c,
                 )
             for field_name in self._fields:
-                panels = [
+                slice_panels = [
                     _SlicePanel(
-                        sfield_2d=_load_2d_sfield(slicer, field_name, region=region),
-                        slicer=slicer,
+                        sfield_2d=_load_2d_sfield(_slicer, field_name, region=region),
+                        slicer=_slicer,
                     )
-                    for slicer in slicers.values()
+                    for _slicer in slicers.values()
                 ]
                 _render_field(
                     field_name=field_name,
-                    panels=panels,
+                    slice_panels=slice_panels,
                     snapshot_number=snapshot_number,
                     apply_log10=self._apply_log10,
                     out_dir=self._out_dir,
@@ -308,7 +328,7 @@ def _parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    style_plots.set_theme()
+    style_figure.set_figure_params()
     args = _parse_args()
     if args.orientation == "both":
         orientations = (_FACE_ON, _EDGE_ON)
