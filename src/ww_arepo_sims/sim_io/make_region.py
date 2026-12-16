@@ -14,9 +14,12 @@ from numpy.typing import NDArray
 
 ## personal (local)
 from huginn import manage_log
-from jormi.ww_arrays.point_cloud.farrays_3d import farray_operators
-from jormi.ww_fields import _domain_models
-from jormi.ww_fields.point_cloud.fields_3d import field_models
+from jormi.ww_fields.point_cloud.fields_3d import (
+    domain_models,
+    field_models,
+    field_operators,
+)
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
@@ -33,7 +36,7 @@ class GalaxyRegion:
 
     Wraps a `paicos_snapshot.select(...)` subset and exposes typed jormi
     point-cloud fields (density, velocity, magnetic field) sharing one cached
-    `PointCloudDomain`. Positions and vector components are in the global
+    `PointCloudDomain_3D`. Positions and vector components are in the global
     simulation frame; unlike `GalaxySlicer`, nothing here is rotated into the
     disc-oriented frame. Rotation happens once a derived quantity (e.g. a
     velocity gradient) is sliced back down to 2D.
@@ -51,7 +54,7 @@ class GalaxyRegion:
     ) -> None:
         self._selected = paicos_selected_snapshot
         self._snapshot_number = snapshot_number
-        self._domain: _domain_models.PointCloudDomain | None = None
+        self._domain: domain_models.PointCloudDomain_3D | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_PointCloud] = {}
         self._vfield_cache: dict[str, field_models.VectorField_PointCloud] = {}
         self._r2tarray_cache: dict[tuple[str, int], NDArray[Any]] = {}
@@ -71,8 +74,8 @@ class GalaxyRegion:
     @property
     def pointcloud_domain(
         self,
-    ) -> _domain_models.PointCloudDomain:
-        """The region's `PointCloudDomain`; positions and KDTree needed to slice a custom per-cell array."""
+    ) -> domain_models.PointCloudDomain_3D:
+        """The region's `PointCloudDomain_3D`; positions and KDTree needed to slice a custom per-cell array."""
         return self._get_pointcloud_domain()
 
     ##
@@ -81,18 +84,27 @@ class GalaxyRegion:
 
     def _get_pointcloud_domain(
         self,
-    ) -> _domain_models.PointCloudDomain:
-        """Return the region's `PointCloudDomain`, built once from cell positions and volumes."""
+    ) -> domain_models.PointCloudDomain_3D:
+        """Return the region's `PointCloudDomain_3D`, built once from cell positions and volumes."""
         if self._domain is None:
             positions = self._selected["0_Coordinates"].to_physical.to("kpc").value.astype(numpy.float32)
             volumes = self._selected["0_Volume"].to_physical.to("kpc^3").value.astype(numpy.float32)
-            domain_bounds = tuple(
-                (float(positions[:, axis].min()), float(positions[:, axis].max())) for axis in range(3)
+            x0_positions, x1_positions, x2_positions = positions.T
+            x0_bounds = bounds_types.StrictlyIncreasingBounds(
+                lower=float(x0_positions.min()),
+                upper=float(x0_positions.max()),
             )
-            self._domain = _domain_models.PointCloudDomain(
-                num_sdims=3,
+            x1_bounds = bounds_types.StrictlyIncreasingBounds(
+                lower=float(x1_positions.min()),
+                upper=float(x1_positions.max()),
+            )
+            x2_bounds = bounds_types.StrictlyIncreasingBounds(
+                lower=float(x2_positions.min()),
+                upper=float(x2_positions.max()),
+            )
+            self._domain = domain_models.PointCloudDomain_3D(
                 periodicity=(False, False, False),
-                domain_bounds=domain_bounds,
+                domain_bounds=(x0_bounds, x1_bounds, x2_bounds),
                 positions=positions.T,
                 volumes=volumes,
             )
@@ -166,12 +178,12 @@ class GalaxyRegion:
         """
         Velocity gradient tensor `d_i v_j`; shape (num_cells, 3, 3), km s^-1 kpc^-1.
 
-        Reconstructed via `compute_varray_grad` on the global simulation frame (not
-        rotated into the disc frame); a raw array, not a typed field, since jormi has no
-        rank-2 tensor field type yet and this is an intermediate consumed by contractions
-        (divergence, stretching term), not a quantity that needs its own persistent identity.
+        Reconstructed via `compute_vfield_gradient` on the global simulation frame (not
+        rotated into the disc frame); returned as a raw array, not a typed field, since this
+        is an intermediate consumed by contractions (divergence, stretching term), not a
+        quantity that needs its own persistent identity.
 
-        `min_distances` guards `compute_varray_grad` against a near-(but not exactly)
+        `min_distances` guards `compute_vfield_gradient` against a near-(but not exactly)
         coincident neighbour pair, which can still make its inverse-distance-squared
         weighting explode. A Voronoi cell's nearest neighbour sits at roughly 0.2-0.9x its
         own size (`volumes ** (1/3)`) as a matter of ordinary mesh geometry (checked on real
@@ -185,15 +197,16 @@ class GalaxyRegion:
         cache_key = ("velocity", k_neighbors)
         if cache_key not in self._r2tarray_cache:
             velocity_vfield = self.slice_velocity_vfield()
-            varray_pointcloud = field_models.extract_pointcloud_varray(velocity_vfield)
             domain = self._get_pointcloud_domain()
             assert domain.volumes is not None
-            gradient_r2tarray = farray_operators.compute_varray_grad(
-                varray_pointcloud,
-                positions=domain.positions,
+            gradient_r2tfield = field_operators.compute_vfield_gradient(
+                velocity_vfield,
+                field_name="velocity_gradient",
+                latex_label=r"\nabla \vec{v}",
                 k_neighbors=k_neighbors,
                 min_distances=0.01 * domain.volumes**(1 / 3),
             )
+            gradient_r2tarray = field_models.extract_pointcloud_r2tarray(gradient_r2tfield)
             ## jormi returns (3, 3, num_cells); move cells to the front
             self._r2tarray_cache[cache_key] = numpy.moveaxis(gradient_r2tarray, -1, 0)
         return self._r2tarray_cache[cache_key]

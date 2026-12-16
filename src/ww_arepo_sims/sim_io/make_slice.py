@@ -19,6 +19,7 @@ from jormi.ww_fields.uniform_grid.fields_2d import (
     field_models,
     field_operators,
 )
+from jormi.ww_types import bounds_types
 
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
@@ -109,13 +110,18 @@ class GalaxySlicer:
         `axis_bounds` must swap the pair.
         """
         if self._uniform_grid_domain_2d is None:
+            height_bounds = bounds_types.StrictlyIncreasingBounds(
+                lower=float(self._extent_kpc[2]),
+                upper=float(self._extent_kpc[3]),
+            )
+            width_bounds = bounds_types.StrictlyIncreasingBounds(
+                lower=float(self._extent_kpc[0]),
+                upper=float(self._extent_kpc[1]),
+            )
             self._uniform_grid_domain_2d = domain_models.UniformGridDomain_2D(
                 periodicity=(False, False),
                 resolution=resolution,
-                domain_bounds=(
-                    (float(self._extent_kpc[2]), float(self._extent_kpc[3])),
-                    (float(self._extent_kpc[0]), float(self._extent_kpc[1])),
-                ),
+                domain_bounds=(height_bounds, width_bounds),
             )
         return self._uniform_grid_domain_2d
 
