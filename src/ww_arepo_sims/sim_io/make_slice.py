@@ -70,7 +70,6 @@ class GalaxySlicer:
         self._uniform_grid_domain_2d: domain_models.UniformGridDomain_2D | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_2D] = {}
         self._sliced_vfield_cache: dict[str, field_models.SlicedVectorFields_2D] = {}
-        self._rotated_velocity_gradient_r2tarray: NDArray[numpy.float32] | None = None
 
     @property
     def snapshot_number(
@@ -409,25 +408,21 @@ class GalaxySlicer:
         frame; shape (num_x0_cells, num_x1_cells, 3, 3), km s^-1 kpc^-1.
 
         A rank-2 tensor rotates as `R @ T @ R^T`, not a single application of the rotation
-        matrix like a vector; verified rotation-invariant in its trace (divergence) to
-        float32 precision during development.
+        matrix like a vector.
         """
-        if self._rotated_velocity_gradient_r2tarray is None:
-            gradient_r2tarray = region.compute_velocity_gradient_r2tarray(k_neighbors=k_neighbors)
-            sliced_gradient = self.slice_pointcloud_r2tarray(
-                region=region,
-                r2tarray_pointcloud=gradient_r2tarray,
-            )
-            inverse_rotation_matrix = numpy.asarray(self._slicer.orientation.inverse_rotation_matrix)
-            self._rotated_velocity_gradient_r2tarray = numpy.einsum(
-                "ij,...jk,lk->...il",
-                inverse_rotation_matrix,
-                sliced_gradient,
-                inverse_rotation_matrix,
-            ).astype(numpy.float32)
-        rotated_velocity_gradient_r2tarray = self._rotated_velocity_gradient_r2tarray
-        assert rotated_velocity_gradient_r2tarray is not None
-        return rotated_velocity_gradient_r2tarray
+        pointcloud_gradient_r2tarray = region.compute_velocity_gradient_r2tarray(k_neighbors=k_neighbors)
+        sliced_gradient_r2tarray = self.slice_pointcloud_r2tarray(
+            region=region,
+            r2tarray_pointcloud=pointcloud_gradient_r2tarray,
+        )
+        inverse_rotation_matrix = numpy.asarray(self._slicer.orientation.inverse_rotation_matrix)
+        rotated_gradient_r2tarray = numpy.einsum(
+            "ij,...jk,lk->...il",
+            inverse_rotation_matrix,
+            sliced_gradient_r2tarray,
+            inverse_rotation_matrix,
+        )
+        return rotated_gradient_r2tarray.astype(numpy.float32)
 
     def compute_velocity_divergence_sfield(
         self,
