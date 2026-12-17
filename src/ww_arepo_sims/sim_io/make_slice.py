@@ -37,6 +37,22 @@ _K_BOLTZMANN_CGS = 1.380649e-16
 _TEMPERATURE_CONVERSION_FACTOR = float((_GAMMA - 1.0) * _MU * _M_PROTON_G / _K_BOLTZMANN_CGS)
 
 ##
+## === PAICOS QUANTITIES
+##
+
+
+def _as_paicos_quantity(
+    paicos_value: object,
+) -> paicos.units.PaicosQuantity:
+    """Return a value from the paicos slicer as a quantity with units; paicos gives a bare array when `paicos.settings.use_units` is off."""
+    if not isinstance(paicos_value, paicos.units.PaicosQuantity):
+        raise TypeError(
+            f"expected a paicos quantity with units, got {type(paicos_value).__name__}; keep `paicos.settings.use_units` on.",
+        )
+    return paicos_value
+
+
+##
 ## === SLICER
 ##
 
@@ -154,7 +170,7 @@ class GalaxySlicer:
             x1_offsets,
             indexing="ij",
         )
-        center_kpc = self._slicer.center.to_physical.to("kpc").value
+        center_kpc = _as_paicos_quantity(self._slicer.center).to_physical.to("kpc").value
         orientation = self._slicer.orientation
         x0_unit_vector = orientation.cartesian_unit_vectors["x"]
         x1_unit_vector = orientation.cartesian_unit_vectors["y"]
@@ -221,6 +237,16 @@ class GalaxySlicer:
         return numpy.moveaxis(rotated_varray_2d, -1, 0).astype(numpy.float32)
 
     ##
+    ## --- paicos slicing
+    ##
+
+    def _slice_paicos_variable(
+        self,
+        variable_name: str,
+    ) -> paicos.units.PaicosQuantity:
+        return _as_paicos_quantity(self._slicer.slice_variable(variable_name))
+
+    ##
     ## --- primitives (scalar)
     ##
 
@@ -230,7 +256,7 @@ class GalaxySlicer:
         """Volume-weighted density slice; g cm^-3."""
         if "density" not in self._sfield_cache:
             paicos_sarray_2d = (
-                self._slicer.slice_variable("0_Density").to_physical.to("g cm^-3").value.astype(numpy.float32)
+                self._slice_paicos_variable("0_Density").to_physical.to("g cm^-3").value.astype(numpy.float32)
             )
             sarray_2d = self._swap_to_x0_x1_order(paicos_sarray_2d)
             self._sfield_cache["density"] = field_models.ScalarField_2D.from_2d_sarray(
@@ -247,7 +273,7 @@ class GalaxySlicer:
         """Volume-weighted specific internal energy slice; erg g^-1."""
         if "internal_energy" not in self._sfield_cache:
             paicos_sarray_2d = (
-                self._slicer.slice_variable("0_InternalEnergy").to_physical.to("erg g^-1").value.astype(
+                self._slice_paicos_variable("0_InternalEnergy").to_physical.to("erg g^-1").value.astype(
                     numpy.float32
                 )
             )
@@ -269,7 +295,7 @@ class GalaxySlicer:
     ) -> field_models.SlicedVectorFields_2D:
         """Volume-weighted magnetic field slice, rotated into the disc frame; gauss."""
         if "magnetic_field_sliced" not in self._sliced_vfield_cache:
-            varray_2d = self._slicer.slice_variable("0_MagneticField").to_physical.to("gauss").value
+            varray_2d = self._slice_paicos_variable("0_MagneticField").to_physical.to("gauss").value
             varray_2d_3comps = self._rotate_and_reorder_varray(varray_2d)
             self._sliced_vfield_cache["magnetic_field_sliced"] = field_models.SlicedVectorFields_2D.from_2d_varray(
                 varray_2d=varray_2d_3comps,
@@ -289,7 +315,7 @@ class GalaxySlicer:
         the galaxy centre of mass.
         """
         if "velocity_sliced" not in self._sliced_vfield_cache:
-            velocity_raw = self._slicer.slice_variable("0_Velocities").to_physical.to("km s^-1").value
+            velocity_raw = self._slice_paicos_variable("0_Velocities").to_physical.to("km s^-1").value
             velocity_raw = velocity_raw - self._bulk_velocity_kms[numpy.newaxis, numpy.newaxis, :]
             varray_2d_3comps = self._rotate_and_reorder_varray(velocity_raw)
             self._sliced_vfield_cache["velocity_sliced"] = field_models.SlicedVectorFields_2D.from_2d_varray(
@@ -524,7 +550,7 @@ def make_galaxy_slicer(
     - `npix`:
         Pixel resolution along `x1`, the shorter axis.
     """
-    paicos_snapshot = snapshot._require_open()  # pyright: ignore[reportAttributeAccessIssue]
+    paicos_snapshot = snapshot._require_open()
     manage_log.log_task("computing disc orientation")
     orientation = snapshot.compute_disc_orientation(
         halo_properties=halo_properties,
@@ -544,7 +570,7 @@ def make_galaxy_slicer(
     ) * x1_half_length.uq
     centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
     paicos_slicer = paicos.Slicer(paicos_snapshot, centre_comoving, widths, orientation, npix=npix)
-    extent_kpc = paicos_slicer.centered_extent.to("kpc").to_physical.value.astype(numpy.float64)
+    extent_kpc = _as_paicos_quantity(paicos_slicer.centered_extent).to_physical.to("kpc").value.astype(numpy.float64)
     bulk_velocity_kms = (
         paicos_snapshot.Cat.Sub["SubhaloVel"][0].to_physical.to("km s^-1").value.astype(numpy.float32)
     )

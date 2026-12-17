@@ -246,7 +246,7 @@ def make_galaxy_region(
     - `radius_r200c`:
         Selection radius as a fraction of R200c; default 1.5.
     """
-    paicos_snapshot = snapshot._require_open()  # pyright: ignore[reportAttributeAccessIssue]
+    paicos_snapshot = snapshot._require_open()
     manage_log.log_task("selecting galaxy region")
     centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
     r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
