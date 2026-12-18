@@ -40,15 +40,15 @@ def base_parser(
     parser.add_argument(
         "--input-dir",
         type=lambda path: Path(path).expanduser().resolve(),
-        default=None,
+        required=True,
         help="directory containing snapshot and catalogue HDF5 files",
     )
     if produces_data:
         parser.add_argument(
             "--out-dir",
             type=lambda path: Path(path).expanduser().resolve(),
-            default=None,
-            help="output directory for figures (default: --input-dir)",
+            required=True,
+            help="output directory for figures and the run log",
         )
     parser.add_argument(
         "--snapshots",

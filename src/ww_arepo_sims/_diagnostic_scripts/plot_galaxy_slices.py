@@ -198,7 +198,7 @@ class ScriptInterface:
         orientations: tuple[str, ...],
         npix: int,
         width_r200c: float,
-        out_dir: Path | None,
+        out_dir: Path,
         apply_log10: bool,
     ) -> None:
         self._data_directory = Path(data_directory)
@@ -208,7 +208,7 @@ class ScriptInterface:
         self._npix = npix
         self._width_r200c = width_r200c
         self._apply_log10 = apply_log10
-        self._out_dir = out_dir if out_dir is not None else self._data_directory
+        self._out_dir = out_dir
         if snapshot_numbers is not None:
             self._snapshot_numbers = snapshot_numbers
         else:
@@ -329,6 +329,7 @@ def _parse_args() -> argparse.Namespace:
 def main() -> None:
     style_figure.set_figure_params()
     args = _parse_args()
+    manage_log.set_script_log_file_path(output_dir=args.out_dir)
     if args.orientation == "both":
         orientations = (_FACE_ON, _EDGE_ON)
     else:
