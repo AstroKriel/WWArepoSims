@@ -180,6 +180,20 @@ class GalaxySlicer:
             x1_offset_grid[..., numpy.newaxis] * x1_unit_vector[numpy.newaxis, numpy.newaxis, :]
         )
 
+    def _find_nearest_region_cells(
+        self,
+        *,
+        region: GalaxyRegion,
+    ) -> NDArray[numpy.intp]:
+        """Index of the `region` cell nearest each pixel centre; shape (num_x0_cells, num_x1_cells)."""
+        pixel_positions_kpc = self._compute_pixel_positions_kpc()
+        num_x0_cells, num_x1_cells, _ = pixel_positions_kpc.shape
+        _, nearest_indices = region.pointcloud_domain.neighbor_search.query_nearest(
+            query_positions=pixel_positions_kpc.reshape(-1, 3).T,
+            num_neighbors=1,
+        )
+        return nearest_indices[:, 0].reshape(num_x0_cells, num_x1_cells)
+
     def slice_pointcloud_sarray(
         self,
         *,
@@ -191,15 +205,11 @@ class GalaxySlicer:
 
         `sarray_pointcloud` must be indexed the same way as `region.pointcloud_domain.positions`.
         Unlike paicos-native fields, `region`'s cell selection is independent of this slicer's own
-        (much narrower) selection, so this queries `region`'s own KDTree directly rather than
+        (much narrower) selection, so this searches `region`'s own cells directly rather than
         reusing paicos's internal nearest-cell index.
         """
-        pixel_positions_kpc = self._compute_pixel_positions_kpc()
-        num_x0_cells, num_x1_cells, _ = pixel_positions_kpc.shape
-        _, nearest_indices = region.pointcloud_domain.kdtree.query(
-            pixel_positions_kpc.reshape(-1, 3),
-        )
-        return sarray_pointcloud[nearest_indices].reshape(num_x0_cells, num_x1_cells).astype(numpy.float32)
+        nearest_cell_indices = self._find_nearest_region_cells(region=region)
+        return sarray_pointcloud[nearest_cell_indices].astype(numpy.float32)
 
     def slice_pointcloud_r2tarray(
         self,
@@ -208,12 +218,8 @@ class GalaxySlicer:
         r2tarray_pointcloud: NDArray[Any],
     ) -> NDArray[numpy.float32]:
         """Nearest-cell-sample a per-cell rank-2 tensor array from `region`; shape (num_x0_cells, num_x1_cells, 3, 3)."""
-        pixel_positions_kpc = self._compute_pixel_positions_kpc()
-        num_x0_cells, num_x1_cells, _ = pixel_positions_kpc.shape
-        _, nearest_indices = region.pointcloud_domain.kdtree.query(
-            pixel_positions_kpc.reshape(-1, 3),
-        )
-        return r2tarray_pointcloud[nearest_indices].reshape(num_x0_cells, num_x1_cells, 3, 3).astype(numpy.float32)
+        nearest_cell_indices = self._find_nearest_region_cells(region=region)
+        return r2tarray_pointcloud[nearest_cell_indices].astype(numpy.float32)
 
     ##
     ## --- rotation

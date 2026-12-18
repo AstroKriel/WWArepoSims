@@ -75,7 +75,7 @@ class GalaxyRegion:
     def pointcloud_domain(
         self,
     ) -> domain_models.PointCloudDomain_3D:
-        """The region's `PointCloudDomain_3D`; positions and KDTree needed to slice a custom per-cell array."""
+        """The region's `PointCloudDomain_3D`; positions and neighbour search needed to slice a custom per-cell array."""
         return self._get_pointcloud_domain()
 
     ##
