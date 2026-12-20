@@ -75,7 +75,9 @@ def _load_2d_sfield(
     field_meta = slice_field_registry.AREPO_FIELD_LOOKUP[field_name]
     if field_meta.needs_region:
         assert region is not None
-        return field_meta.loader(slicer, region=region)
+        ## quantities from the region come from the WLS velocity gradient; plot the quantity only
+        wls_derived_fields = field_meta.loader(slicer, region=region)
+        return wls_derived_fields.sfield_2d
     return field_meta.loader(slicer)
 
 

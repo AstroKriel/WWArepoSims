@@ -4,13 +4,9 @@
 ## === DEPENDENCIES
 ##
 
-## stdlib
-from typing import Any
-
 ## third-party
 import numpy
 import paicos
-from numpy.typing import NDArray
 
 ## personal (local)
 from huginn import manage_log
@@ -57,7 +53,10 @@ class GalaxyRegion:
         self._domain: domain_models.PointCloudDomain_3D | None = None
         self._sfield_cache: dict[str, field_models.ScalarField_PointCloud] = {}
         self._vfield_cache: dict[str, field_models.VectorField_PointCloud] = {}
-        self._r2tarray_cache: dict[tuple[str, int], NDArray[Any]] = {}
+        self._wls_gradient_fields_cache: dict[
+            tuple[str, int],
+            field_operators.VectorWLSGradientFields_PointCloud,
+        ] = {}
 
     @property
     def snapshot_number(
@@ -175,18 +174,16 @@ class GalaxyRegion:
     ## --- derived
     ##
 
-    def compute_velocity_gradient_r2tarray(
+    def compute_velocity_vfield_gradient(
         self,
         *,
         k_neighbors: int = 20,
-    ) -> NDArray[Any]:
+    ) -> field_operators.VectorWLSGradientFields_PointCloud:
         """
-        Velocity gradient tensor `d_i v_j`; shape (num_cells, 3, 3), km s^-1 kpc^-1.
+        Velocity gradient tensor `d_i v_j` with its estimated error and unexplained fraction; km s^-1 kpc^-1.
 
-        Reconstructed via `compute_vfield_gradient` on the global simulation frame (not
-        rotated into the disc frame); returned as a raw array, not a typed field, since this
-        is an intermediate consumed by contractions (divergence, stretching term), not a
-        quantity that needs its own persistent identity.
+        Reconstructed via `compute_vfield_gradient` in the global simulation frame (not
+        rotated into the disc frame); indexed `[j, i, cell]` as in jormi.
 
         `min_distances` guards `compute_vfield_gradient` against a near-(but not exactly)
         coincident neighbour pair, which can still make its inverse-distance-squared
@@ -200,21 +197,18 @@ class GalaxyRegion:
         their neighbours, so there is nothing here for the floor to catch.
         """
         cache_key = ("velocity", k_neighbors)
-        if cache_key not in self._r2tarray_cache:
+        if cache_key not in self._wls_gradient_fields_cache:
             velocity_vfield = self.slice_velocity_vfield()
             domain = self._get_pointcloud_domain()
             assert domain.volumes is not None
-            gradient_r2tfield = field_operators.compute_vfield_gradient(
+            self._wls_gradient_fields_cache[cache_key] = field_operators.compute_vfield_gradient(
                 velocity_vfield,
                 field_name="velocity_gradient",
                 latex_label=r"\nabla \vec{v}",
                 k_neighbors=k_neighbors,
                 min_distances=0.01 * domain.volumes**(1 / 3),
             )
-            gradient_r2tarray = field_models.extract_pointcloud_r2tarray(gradient_r2tfield)
-            ## jormi returns (3, 3, num_cells); move cells to the front
-            self._r2tarray_cache[cache_key] = numpy.moveaxis(gradient_r2tarray, -1, 0)
-        return self._r2tarray_cache[cache_key]
+        return self._wls_gradient_fields_cache[cache_key]
 
 
 ##
@@ -233,7 +227,7 @@ def make_galaxy_region(
 
     The radius should cover at least the field of view any `GalaxySlicer` built from the
     same snapshot will slice, plus margin: cells near the region boundary have truncated
-    neighbour sets in `compute_gradient_wls`, biasing their reconstructed gradients.
+    neighbour sets in `compute_velocity_vfield_gradient`, biasing their reconstructed gradients.
 
     Parameters
     ---

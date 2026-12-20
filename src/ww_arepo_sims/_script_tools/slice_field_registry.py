@@ -82,14 +82,14 @@ AREPO_FIELD_LOOKUP: dict[str, FieldEntry] = {
     ),
     "velocity_divergence":
     FieldEntry(
-        loader=GalaxySlicer.compute_velocity_divergence_sfield,
+        loader=GalaxySlicer.compute_velocity_vfield_divergence,
         cmap=_DIVERGING_CMAP,
         needs_region=True,
         cbar_percentile=99.0,
     ),
     "stretching_term":
     FieldEntry(
-        loader=GalaxySlicer.compute_stretching_term_sfield,
+        loader=GalaxySlicer.compute_stretching_term_fields,
         cmap=_DIVERGING_CMAP,
         needs_region=True,
         cbar_percentile=99.0,

@@ -5,6 +5,7 @@
 ##
 
 ## stdlib
+from dataclasses import dataclass
 from typing import Any
 
 ## third-party
@@ -14,6 +15,7 @@ from numpy.typing import NDArray
 
 ## personal (local)
 from huginn import manage_log
+from jormi.ww_fields.point_cloud.fields_3d import field_models as _pointcloud_field_models
 from jormi.ww_fields.uniform_grid.fields_2d import (
     domain_models,
     field_models,
@@ -53,6 +55,53 @@ def _as_paicos_quantity(
 
 
 ##
+## === DATA TYPES
+##
+
+
+@dataclass(frozen=True)
+class WLSDerivedFields_2D:
+    """
+    A sliced quantity built from the WLS velocity gradient, with its estimated error and unexplained fraction.
+
+    Fields
+    ---
+    - `sfield_2d`:
+        The quantity.
+
+    - `estimated_error_sfield_2d`:
+        `epsilon*` of the quantity: the same contraction applied to the estimated error of the
+        gradient, exact since the quantity is linear in the gradient.
+
+    - `unexplained_fraction_sfield_2d`:
+        `max_j chi_j`, the largest unexplained fraction over the velocity components `v_j`.
+    """
+
+    sfield_2d: field_models.ScalarField_2D
+    estimated_error_sfield_2d: field_models.ScalarField_2D
+    unexplained_fraction_sfield_2d: field_models.ScalarField_2D
+
+    def __post_init__(
+        self,
+    ) -> None:
+        sfields_2d_by_name = {
+            "<sfield_2d>": self.sfield_2d,
+            "<estimated_error_sfield_2d>": self.estimated_error_sfield_2d,
+            "<unexplained_fraction_sfield_2d>": self.unexplained_fraction_sfield_2d,
+        }
+        for sfield_2d_name, sfield_2d in sfields_2d_by_name.items():
+            field_models.ensure_2d_sfield(
+                sfield_2d=sfield_2d,
+                param_name=sfield_2d_name,
+            )
+            domain_is_shared = (sfield_2d.domain == self.sfield_2d.domain)
+            if not domain_is_shared:
+                raise ValueError(
+                    f"{sfield_2d_name}.domain does not match <sfield_2d>.domain.",
+                )
+
+
+##
 ## === SLICER
 ##
 
@@ -63,8 +112,9 @@ class GalaxySlicer:
 
     Wraps a constructed `paicos.Slicer` and exposes individual `slice_*_sfield`
     methods for primitive fields and `compute_*_sfield` methods for derived
-    quantities, each returning a jormi `ScalarField_2D`. Results are cached per
-    field so repeated calls do not re-run the Voronoi slicer.
+    quantities, each returning a jormi `ScalarField_2D`. Quantities built from the
+    velocity gradient of a `GalaxyRegion` return a `WLSDerivedFields_2D` instead.
+    Results are cached per field so repeated calls do not re-run the Voronoi slicer.
 
     Must be used while the parent `ArepoSnapshot` context is open.
     """
@@ -217,9 +267,15 @@ class GalaxySlicer:
         region: GalaxyRegion,
         r2tarray_pointcloud: NDArray[Any],
     ) -> NDArray[numpy.float32]:
-        """Nearest-cell-sample a per-cell rank-2 tensor array from `region`; shape (num_x0_cells, num_x1_cells, 3, 3)."""
+        """
+        Nearest-cell-sample a per-cell rank-2 tensor array from `region`, indexed `[j, i, cell]` as in jormi;
+        shape (num_x0_cells, num_x1_cells, 3, 3).
+        """
         nearest_cell_indices = self._find_nearest_region_cells(region=region)
-        return r2tarray_pointcloud[nearest_cell_indices].astype(numpy.float32)
+        sampled_r2tarray = r2tarray_pointcloud[..., nearest_cell_indices]
+        ## (3, 3, num_x0_cells, num_x1_cells) -> (num_x0_cells, num_x1_cells, 3, 3)
+        sliced_r2tarray = numpy.moveaxis(sampled_r2tarray, (0, 1), (-2, -1))
+        return sliced_r2tarray.astype(numpy.float32)
 
     ##
     ## --- rotation
@@ -429,60 +485,129 @@ class GalaxySlicer:
     ## --- dynamo diagnostics (need a `GalaxyRegion` for the cell-level velocity gradient)
     ##
 
-    def _compute_rotated_velocity_gradient_r2tarray(
+    def _slice_rotated_r2tarray(
         self,
         *,
         region: GalaxyRegion,
-        k_neighbors: int = 20,
+        r2tarray_pointcloud: NDArray[Any],
     ) -> NDArray[numpy.float32]:
         """
-        Velocity gradient tensor `d_i v_j`, sliced onto this plane and rotated into the disc
-        frame; shape (num_x0_cells, num_x1_cells, 3, 3), km s^-1 kpc^-1.
-
-        A rank-2 tensor rotates as `R @ T @ R^T`, not a single application of the rotation
-        matrix like a vector.
+        Slice a per-cell rank-2 tensor array onto this plane and rotate it into the disc frame;
+        shape (num_x0_cells, num_x1_cells, 3, 3). A rank-2 tensor rotates as `R T R^T`.
         """
-        pointcloud_gradient_r2tarray = region.compute_velocity_gradient_r2tarray(k_neighbors=k_neighbors)
-        sliced_gradient_r2tarray = self.slice_pointcloud_r2tarray(
+        sliced_r2tarray = self.slice_pointcloud_r2tarray(
             region=region,
-            r2tarray_pointcloud=pointcloud_gradient_r2tarray,
+            r2tarray_pointcloud=r2tarray_pointcloud,
         )
         inverse_rotation_matrix = numpy.asarray(self._slicer.orientation.inverse_rotation_matrix)
-        rotated_gradient_r2tarray = numpy.einsum(
+        rotated_r2tarray = numpy.einsum(
             "ij,...jk,lk->...il",
             inverse_rotation_matrix,
-            sliced_gradient_r2tarray,
+            sliced_r2tarray,
             inverse_rotation_matrix,
         )
-        return rotated_gradient_r2tarray.astype(numpy.float32)
+        return rotated_r2tarray.astype(numpy.float32)
 
-    def compute_velocity_divergence_sfield(
+    def _slice_velocity_vfield_gradient(
+        self,
+        *,
+        region: GalaxyRegion,
+        k_neighbors: int,
+    ) -> tuple[NDArray[numpy.float32], NDArray[numpy.float32], NDArray[numpy.float32]]:
+        """
+        The velocity gradient `d_i v_j` and its estimated error, sliced and rotated into the disc
+        frame, each (num_x0_cells, num_x1_cells, 3, 3), km s^-1 kpc^-1; and `max_j chi_j`, sliced,
+        (num_x0_cells, num_x1_cells).
+        """
+        wls_gradient_fields = region.compute_velocity_vfield_gradient(k_neighbors=k_neighbors)
+        grad_r2tarray = _pointcloud_field_models.extract_pointcloud_r2tarray(wls_gradient_fields.grad_r2tfield)
+        estimated_error_r2tarray = _pointcloud_field_models.extract_pointcloud_r2tarray(
+            wls_gradient_fields.estimated_error_r2tfield,
+        )
+        unexplained_fraction_varray = _pointcloud_field_models.extract_pointcloud_varray(
+            wls_gradient_fields.unexplained_fraction_vfield,
+        )
+        max_unexplained_fraction_sarray = numpy.max(unexplained_fraction_varray, axis=0)
+        rotated_grad_r2tarray = self._slice_rotated_r2tarray(
+            region=region,
+            r2tarray_pointcloud=grad_r2tarray,
+        )
+        rotated_estimated_error_r2tarray = self._slice_rotated_r2tarray(
+            region=region,
+            r2tarray_pointcloud=estimated_error_r2tarray,
+        )
+        sliced_max_unexplained_fraction_sarray = self.slice_pointcloud_sarray(
+            region=region,
+            sarray_pointcloud=max_unexplained_fraction_sarray,
+        )
+        return rotated_grad_r2tarray, rotated_estimated_error_r2tarray, sliced_max_unexplained_fraction_sarray
+
+    def _make_wls_derived_fields(
+        self,
+        *,
+        sarray_2d: NDArray[Any],
+        estimated_error_sarray_2d: NDArray[Any],
+        unexplained_fraction_sarray_2d: NDArray[Any],
+        field_name: str,
+        latex_label: str,
+    ) -> WLSDerivedFields_2D:
+        """Bundle a quantity built from the velocity gradient with its error fields, named after `field_name`."""
+        uniform_grid_domain_2d = self._get_uniform_grid_domain_2d(resolution=sarray_2d.shape)
+        sfield_2d = field_models.ScalarField_2D.from_2d_sarray(
+            sarray_2d=sarray_2d,
+            uniform_grid_domain_2d=uniform_grid_domain_2d,
+            field_name=field_name,
+            latex_label=latex_label,
+        )
+        estimated_error_sfield_2d = field_models.ScalarField_2D.from_2d_sarray(
+            sarray_2d=estimated_error_sarray_2d,
+            uniform_grid_domain_2d=uniform_grid_domain_2d,
+            field_name=f"estimated_error_{field_name}",
+            latex_label=rf"\varepsilon^*\big[{latex_label}\big]",
+        )
+        unexplained_fraction_sfield_2d = field_models.ScalarField_2D.from_2d_sarray(
+            sarray_2d=unexplained_fraction_sarray_2d,
+            uniform_grid_domain_2d=uniform_grid_domain_2d,
+            field_name=f"unexplained_fraction_{field_name}",
+            latex_label=r"\max_j \chi\big[\nabla v_j\big]",
+        )
+        wls_derived_fields = WLSDerivedFields_2D(
+            sfield_2d=sfield_2d,
+            estimated_error_sfield_2d=estimated_error_sfield_2d,
+            unexplained_fraction_sfield_2d=unexplained_fraction_sfield_2d,
+        )
+        return wls_derived_fields
+
+    def compute_velocity_vfield_divergence(
         self,
         *,
         region: GalaxyRegion,
         k_neighbors: int = 20,
-    ) -> field_models.ScalarField_2D:
-        """Velocity divergence `d_i v_i`, from a WLS-reconstructed gradient on `region`'s cells; km s^-1 kpc^-1."""
-        rotated_gradient = self._compute_rotated_velocity_gradient_r2tarray(
+    ) -> WLSDerivedFields_2D:
+        """Velocity divergence `d_i v_i` from the WLS gradient on `region`'s cells, with its error fields; km s^-1 kpc^-1."""
+        grad_r2tarray, estimated_error_r2tarray, unexplained_fraction_sarray_2d = self._slice_velocity_vfield_gradient(
             region=region,
             k_neighbors=k_neighbors,
         )
-        sarray_2d = numpy.einsum("...ii->...", rotated_gradient).astype(numpy.float32)
-        return field_models.ScalarField_2D.from_2d_sarray(
+        sarray_2d = numpy.einsum("...ii->...", grad_r2tarray)
+        estimated_error_sarray_2d = numpy.einsum("...ii->...", estimated_error_r2tarray)
+        wls_derived_fields = self._make_wls_derived_fields(
             sarray_2d=sarray_2d,
-            uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=sarray_2d.shape),
+            estimated_error_sarray_2d=estimated_error_sarray_2d,
+            unexplained_fraction_sarray_2d=unexplained_fraction_sarray_2d,
             field_name="velocity_divergence",
             latex_label=r"\nabla\cdot\vec{v}",
         )
+        return wls_derived_fields
 
-    def compute_stretching_term_sfield(
+    def compute_stretching_term_fields(
         self,
         *,
         region: GalaxyRegion,
         k_neighbors: int = 20,
-    ) -> field_models.ScalarField_2D:
-        """Dynamo stretching term `t_i t_j d_i v_j` (`t` = unit magnetic field vector); km s^-1 kpc^-1."""
-        rotated_gradient = self._compute_rotated_velocity_gradient_r2tarray(
+    ) -> WLSDerivedFields_2D:
+        """Dynamo stretching term `t_i t_j d_i v_j` (`t` = unit magnetic field vector), with its error fields; km s^-1 kpc^-1."""
+        grad_r2tarray, estimated_error_r2tarray, unexplained_fraction_sarray_2d = self._slice_velocity_vfield_gradient(
             region=region,
             k_neighbors=k_neighbors,
         )
@@ -504,14 +629,22 @@ class GalaxySlicer:
             "...i,...j,...ij->...",
             unit_b,
             unit_b,
-            rotated_gradient,
+            grad_r2tarray,
         ).astype(numpy.float32)
-        return field_models.ScalarField_2D.from_2d_sarray(
+        estimated_error_sarray_2d = numpy.einsum(
+            "...i,...j,...ij->...",
+            unit_b,
+            unit_b,
+            estimated_error_r2tarray,
+        ).astype(numpy.float32)
+        wls_derived_fields = self._make_wls_derived_fields(
             sarray_2d=sarray_2d,
-            uniform_grid_domain_2d=self._get_uniform_grid_domain_2d(resolution=sarray_2d.shape),
+            estimated_error_sarray_2d=estimated_error_sarray_2d,
+            unexplained_fraction_sarray_2d=unexplained_fraction_sarray_2d,
             field_name="stretching_term",
             latex_label=r"t_i t_j \partial_i v_j",
         )
+        return wls_derived_fields
 
 
 ##
