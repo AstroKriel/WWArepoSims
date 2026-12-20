@@ -70,11 +70,11 @@ class WLSDerivedFields_2D:
         The quantity.
 
     - `estimated_error_sfield_2d`:
-        `epsilon*` of the quantity: the same contraction applied to the estimated error of the
-        gradient, exact since the quantity is linear in the gradient.
+        The estimated error of the quantity: the same contraction applied to the estimated error of
+        the gradient, exact since the quantity is linear in the gradient.
 
     - `unexplained_fraction_sfield_2d`:
-        `max_j chi_j`, the largest unexplained fraction over the velocity components `v_j`.
+        The largest unexplained fraction over the velocity components.
     """
 
     sfield_2d: field_models.ScalarField_2D
@@ -516,8 +516,8 @@ class GalaxySlicer:
     ) -> tuple[NDArray[numpy.float32], NDArray[numpy.float32], NDArray[numpy.float32]]:
         """
         The velocity gradient `d_i v_j` and its estimated error, sliced and rotated into the disc
-        frame, each (num_x0_cells, num_x1_cells, 3, 3), km s^-1 kpc^-1; and `max_j chi_j`, sliced,
-        (num_x0_cells, num_x1_cells).
+        frame, each (num_x0_cells, num_x1_cells, 3, 3), km s^-1 kpc^-1; and the largest unexplained
+        fraction over the velocity components, sliced, (num_x0_cells, num_x1_cells).
         """
         wls_gradient_fields = region.compute_velocity_vfield_gradient(k_neighbors=k_neighbors)
         grad_r2tarray = _pointcloud_field_models.extract_pointcloud_r2tarray(wls_gradient_fields.grad_r2tfield)
@@ -563,13 +563,13 @@ class GalaxySlicer:
             sarray_2d=estimated_error_sarray_2d,
             uniform_grid_domain_2d=uniform_grid_domain_2d,
             field_name=f"estimated_error_{field_name}",
-            latex_label=rf"\varepsilon^*\big[{latex_label}\big]",
+            latex_label=rf"\mathrm{{estimated\ error}}\big[{latex_label}\big]",
         )
         unexplained_fraction_sfield_2d = field_models.ScalarField_2D.from_2d_sarray(
             sarray_2d=unexplained_fraction_sarray_2d,
             uniform_grid_domain_2d=uniform_grid_domain_2d,
             field_name=f"unexplained_fraction_{field_name}",
-            latex_label=r"\max_j \chi\big[\nabla v_j\big]",
+            latex_label=r"\max_j \mathrm{unexplained\ fraction}\big[\nabla v_j\big]",
         )
         wls_derived_fields = WLSDerivedFields_2D(
             sfield_2d=sfield_2d,
