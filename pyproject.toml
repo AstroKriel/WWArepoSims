@@ -27,7 +27,7 @@ arepo-plot-galaxy-slices = "ww_arepo_sims._diagnostic_scripts.plot_galaxy_slices
 
 [tool.uv.sources]
 huginn = { git = "https://github.com/AstroKriel/TerminalInterface.git", rev = "03b5b1a4bbee4771d985cd5d5de55309b5e18615" }
-jormi = { path = "../jormi", editable = true }
+jormi = { git = "https://github.com/AstroKriel/PythonHelpers.git", rev = "a66af53f3330e523b4dde10bd5c595f89716f204" }
 
 [dependency-groups]
 dev = [

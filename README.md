@@ -4,10 +4,9 @@
 
 ## Getting set up
 
-`ww_arepo_sims` installs [jormi](https://github.com/AstroKriel/PythonHelpers) from the folder next to it, so it is meant to be used as a submodule within [Asgard](https://github.com/AstroKriel/Asgard).
-
 ```bash
-cd Asgard/sindri/submodules/ww-arepo-sims
+git clone git@github.com:AstroKriel/WWArepoSims.git
+cd WWArepoSims
 uv sync
 ```
 

@@ -268,7 +268,7 @@ wheels = [
 [[package]]
 name = "jormi"
 version = "0.1.0"
-source = { editable = "../jormi" }
+source = { git = "https://github.com/AstroKriel/PythonHelpers.git?rev=a66af53f3330e523b4dde10bd5c595f89716f204#a66af53f3330e523b4dde10bd5c595f89716f204" }
 dependencies = [
     { name = "cmasher" },
     { name = "h5py" },
@@ -280,26 +280,6 @@ dependencies = [
     { name = "psutil" },
     { name = "scipy" },
     { name = "tqdm" },
-]
-
-[package.metadata]
-requires-dist = [
-    { name = "cmasher", specifier = ">=1.9.2" },
-    { name = "h5py", specifier = ">=3.13.0" },
-    { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=03b5b1a4bbee4771d985cd5d5de55309b5e18615" },
-    { name = "matplotlib", specifier = ">=3.11" },
-    { name = "memory-profiler", specifier = ">=0.61.0" },
-    { name = "numpy", specifier = ">=2.2.4" },
-    { name = "pebble", specifier = ">=5.1.1" },
-    { name = "psutil", specifier = ">=7.0.0" },
-    { name = "scipy", specifier = ">=1.15.2" },
-    { name = "tqdm", specifier = ">=4.67.1" },
-]
-
-[package.metadata.requires-dev]
-dev = [
-    { name = "basedpyright", specifier = ">=1.0" },
-    { name = "pytest", specifier = ">=9.0.2" },
 ]
 
 [[package]]
@@ -986,7 +966,7 @@ dev = [
 requires-dist = [
     { name = "astropy", specifier = ">=6.0.0" },
     { name = "huginn", git = "https://github.com/AstroKriel/TerminalInterface.git?rev=03b5b1a4bbee4771d985cd5d5de55309b5e18615" },
-    { name = "jormi", editable = "../jormi" },
+    { name = "jormi", git = "https://github.com/AstroKriel/PythonHelpers.git?rev=a66af53f3330e523b4dde10bd5c595f89716f204" },
     { name = "numba", specifier = ">=0.60.0" },
     { name = "numpy", specifier = ">=2.0.0" },
     { name = "paicos" },
