@@ -1,4 +1,4 @@
-# Working With AREPO Simulations
+# WWArepoSims (working with AREPO simulations)
 
 `ww_arepo_sims` loads [AREPO](https://arepo-code.org/) snapshots and their halo catalogues through [paicos](https://github.com/tberlok/paicos), derives the common thermal and MHD quantities, and makes slices through a chosen galaxy. Pass `-h` to `arepo-plot-galaxy-slices` for usage details.
 
