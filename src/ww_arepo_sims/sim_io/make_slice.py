@@ -696,9 +696,9 @@ def make_galaxy_slicer(
         is_face_on=is_face_on,
     )
     manage_log.log_task("building slicer")
-    r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
-    x1_half_length = width_r200c * r200c_comoving
-    x0_half_length = aspect * x1_half_length
+    r200c_comoving = halo_properties.catalogue_virial_radius
+    x1_half_length = _as_paicos_quantity(width_r200c * r200c_comoving)
+    x0_half_length = _as_paicos_quantity(aspect * x1_half_length)
     ## paicos takes the full lengths along x0, x1 and x2, the last being zero for a slice
     widths = numpy.array(
         [
@@ -707,16 +707,13 @@ def make_galaxy_slicer(
             0.0,
         ]
     ) * x1_half_length.uq
-    centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
+    centre_comoving = halo_properties.catalogue_position
     paicos_slicer = paicos.Slicer(paicos_snapshot, centre_comoving, widths, orientation, npix=npix)
     extent_kpc = _as_paicos_quantity(paicos_slicer.centered_extent).to_physical.to("kpc").value.astype(numpy.float64)
-    bulk_velocity_kms = (
-        paicos_snapshot.Cat.Sub["SubhaloVel"][0].to_physical.to("km s^-1").value.astype(numpy.float32)
-    )
 
     return GalaxySlicer(
         paicos_slicer=paicos_slicer,
-        bulk_velocity_kms=bulk_velocity_kms,
+        bulk_velocity_kms=halo_properties.bulk_velocity,
         snapshot_number=snapshot.snapshot_number,
         is_face_on=is_face_on,
         extent_kpc=extent_kpc,

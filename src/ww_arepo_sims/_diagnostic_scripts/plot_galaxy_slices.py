@@ -151,6 +151,7 @@ def _render_field(
     field_name: str,
     slice_panels: list[_SlicePanel],
     snapshot_number: int,
+    halo_index: int,
     apply_log10: bool,
     out_dir: Path,
 ) -> None:
@@ -174,7 +175,7 @@ def _render_field(
         log_prefix = "log10_"
     else:
         log_prefix = ""
-    figure_name = f"{log_prefix}{field_name}-{orientation_part}-snap{snapshot_number:03d}.png"
+    figure_name = f"{log_prefix}{field_name}-{orientation_part}-snap{snapshot_number:03d}-halo{halo_index}.png"
     manage_figure.save_and_close_figure(
         figure=figure,
         figure_path=out_dir / figure_name,
@@ -274,6 +275,7 @@ class ScriptInterface:
                     field_name=field_name,
                     slice_panels=slice_panels,
                     snapshot_number=snapshot_number,
+                    halo_index=self._halo_index,
                     apply_log10=self._apply_log10,
                     out_dir=self._out_dir,
                 )

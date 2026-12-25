@@ -68,8 +68,8 @@ class _DeriveHaloProperties:
         """
         paicos_snapshot = self._require_open()  # pyright: ignore[reportAttributeAccessIssue]
         ## read r200c in paicos comoving units so the radial selection stays consistent
-        centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
-        r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+        centre_comoving = halo_properties.catalogue_position
+        r200c_comoving = halo_properties.catalogue_virial_radius
         inner_radius = _INNER_RADIUS_FRACTION * r200c_comoving
         inner_indices = paicos.util.get_index_of_radial_range(
             paicos_snapshot["0_Coordinates"],
@@ -94,7 +94,7 @@ class _DeriveHaloProperties:
             manage_log.log_note("no cold dense gas found; defaulting to z-axis orientation.")
             angular_momentum = numpy.array([0.0, 0.0, 1.0])
         else:
-            velocity_centre = paicos_snapshot.Cat.Sub["SubhaloVel"][0]
+            velocity_centre = halo_properties.catalogue_velocity
             positions = cold_snapshot["0_Coordinates"][:] - centre_comoving
             velocities = cold_snapshot["0_Velocities"][:].to_physical - velocity_centre
             masses = cold_snapshot["0_Masses"]
@@ -121,8 +121,8 @@ class _DeriveHaloProperties:
         Falls back to `halo_properties.bulk_velocity` if no cells are found in the inner region.
         """
         paicos_snapshot = self._require_open()  # pyright: ignore[reportAttributeAccessIssue]
-        centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
-        r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+        centre_comoving = halo_properties.catalogue_position
+        r200c_comoving = halo_properties.catalogue_virial_radius
         inner_indices = paicos.util.get_index_of_radial_range(
             paicos_snapshot["0_Coordinates"],
             centre_comoving,
