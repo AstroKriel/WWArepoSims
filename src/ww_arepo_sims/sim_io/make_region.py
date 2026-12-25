@@ -242,8 +242,8 @@ def make_galaxy_region(
     """
     paicos_snapshot = snapshot._require_open()
     manage_log.log_task("selecting galaxy region")
-    centre_comoving = paicos_snapshot.Cat.Sub["SubhaloPos"][0]
-    r200c_comoving = paicos_snapshot.Cat.Group["Group_R_Crit200"][0]
+    centre_comoving = halo_properties.catalogue_position
+    r200c_comoving = halo_properties.catalogue_virial_radius
     selection_indices = paicos.util.get_index_of_radial_range(
         paicos_snapshot["0_Coordinates"],
         centre_comoving,

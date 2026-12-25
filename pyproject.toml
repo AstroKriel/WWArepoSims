@@ -50,11 +50,19 @@ sources = ["src"]
 packages = ["src/ww_arepo_sims"]
 
 ##
+## === TEST RUNNER (pytest)
+##
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["utests"]
+
+##
 ## === TYPE CHECKER (basedpyright)
 ##
 
 [tool.basedpyright]
-include = ["src"]
+include = ["src", "utests"]
 extraPaths = ["src"]
 
 reportMissingImports = true
