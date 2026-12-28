@@ -9,13 +9,13 @@ import numpy
 import paicos
 
 ## personal (local)
+from heimdall import bounds_types
 from huginn import manage_log
 from jormi.ww_fields.point_cloud.fields_3d import (
     domain_models,
     field_models,
     field_operators,
 )
-from jormi.ww_types import bounds_types
 
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
