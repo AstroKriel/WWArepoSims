@@ -14,6 +14,7 @@ from typing import final
 import numpy
 
 ## personal (local)
+from heimdall import bounds_types
 from huginn import manage_log
 from jormi.ww_arrays import guard_nonfinite_values
 from jormi.ww_fields.uniform_grid.fields_2d import field_models
@@ -24,7 +25,7 @@ from jormi.ww_plots import (
     plot_data,
     style_figure,
 )
-from jormi.ww_types import bounds_types, box_positions
+from jormi.ww_types import box_positions
 
 ## local
 from ww_arepo_sims._script_tools import cli

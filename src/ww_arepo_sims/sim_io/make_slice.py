@@ -14,6 +14,7 @@ import paicos
 from numpy.typing import NDArray
 
 ## personal (local)
+from heimdall import bounds_types
 from huginn import manage_log
 from jormi.ww_fields.point_cloud.fields_3d import field_models as _pointcloud_field_models
 from jormi.ww_fields.uniform_grid.fields_2d import (
@@ -21,7 +22,6 @@ from jormi.ww_fields.uniform_grid.fields_2d import (
     field_models,
     field_operators,
 )
-from jormi.ww_types import bounds_types
 
 ## local
 from ww_arepo_sims.sim_io.load_catalogue import HaloProperties
